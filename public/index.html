@@ -16,13 +16,13 @@
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://daobox.net.cn/tank/">
   <link rel="canonical" href="https://daobox.net.cn/tank/">
-  <link rel="manifest" href="manifest.json?v=25">
+  <link rel="manifest" href="manifest.json?v=26">
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="theme-color" content="#182015">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="style.css?v=25">
+  <link rel="stylesheet" href="style.css?v=26">
 </head>
 <body>
   <header class="topbar">
@@ -33,7 +33,7 @@
         <span class="brand-sub">钢铁代差</span>
       </div>
       <div class="topbar-tools">
-      <span class="version-badge" id="app-version">v0.7.2</span>
+      <span class="version-badge" id="app-version">v0.7.3</span>
         <button class="icon-btn" id="btn-mute" type="button" title="声音开关" aria-label="声音开关">🔊</button>
         <button class="icon-btn install-btn hidden" id="install-btn" type="button" title="安装到桌面">安装</button>
         <button class="icon-btn" id="btn-refresh" type="button" title="强制刷新本应用" aria-label="强制刷新">
@@ -227,7 +227,7 @@
             <li><kbd>W</kbd> 前进、<kbd>S</kbd> 后退、<kbd>Shift</kbd> 加速、<kbd>A/D</kbd> 车体左转/右转、<kbd>Q/E</kbd> 左右横移；手机摇杆推到底会自动提速。</li>
             <li>每个战役的前两关敌车固定；第三关敌车会移动、绕障和换位。日本 97 式通常一炮击毁；谢尔曼与虎式正面通常需要两炮。</li>
             <li>玩家射程 2200m，敌军从 1300m 内才开始炮击。1300m 外敌车会显示红色车型与距离标签，适合用 3.2× 炮长镜优先狙击。</li>
-            <li>主炮用于击毁坦克和大型阵地；按 <kbd>F</kbd>（手机“机枪”键）可连续射击重机枪阵地、轻装甲目标和城市障碍。</li>
+            <li>敌方的日本 92 式、德国 MG42、美国 M2 均为四人机枪组；红色“机枪组 + 距离”牌可帮助识别。按 <kbd>F</kbd>（手机“机枪”键）可连续扫射机枪组、轻装甲目标和城市障碍。</li>
             <li>左上战术雷达始终以炮塔朝向为上方，显示玩家车体/炮塔方向、四面敌军和主要掩体；敌军炮口闪光时雷达标记同步亮起。</li>
             <li>99A 主炮可一炮摧毁木障、沙袋和土堆，混凝土最多两炮；敌方炮击打这些工事需要多炮。敌方坦克起火后再中一炮会完全摧毁，不留下持久残骸。</li>
             <li>固定炮台不检查视线，只判断炮塔对准和射程；炮弹会真实撞上混凝土、沙袋、木障、树木与敌车，因此掩体只能提供临时保护。</li>
@@ -270,9 +270,9 @@
       if (login) login.href = window.DB_HOME + "/login?src=tank&redirect=" + encodeURIComponent(location.href);
     })();
   </script>
-  <script src="data.js?v=25"></script>
-  <script src="sync.js?v=25"></script>
-  <script src="game.js?v=25"></script>
+  <script src="data.js?v=26"></script>
+  <script src="sync.js?v=26"></script>
+  <script src="game.js?v=26"></script>
   <script>
     // portal 异步注入：门户或账号接口异常时，游戏本体的 DOMContentLoaded 不被跨域脚本阻塞。
     document.addEventListener("DOMContentLoaded", () => {

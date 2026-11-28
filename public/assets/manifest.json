@@ -1,7 +1,7 @@
 {
   "generated": "tools/process-vidu-assets.py",
   "source": "art-source/vidu",
-  "totalBytes": 4415184,
+  "totalBytes": 4837946,
   "assets": [
     {
       "path": "assets/tanks/cn-99a-front.webp",
@@ -341,11 +341,11 @@
     },
     {
       "path": "assets/props/jp-mg92-nest.webp",
-      "width": 463,
-      "height": 285,
-      "bytes": 29996,
-      "sha256": "1a0498fabaf3cc00dfa1ceee8cda686291a7c3e9a861c2423fc1841d0d59b685",
-      "source": "art-source/vidu/日本环境物件与机枪堡-02.webp"
+      "width": 1100,
+      "height": 464,
+      "bytes": 162348,
+      "sha256": "723ed196898a0203a96b7c34abc91f88f9ebd9bb427f3531db0b429fb7817ca7",
+      "source": "art-source/vidu/日本92式重机枪四人组-01.webp"
     },
     {
       "path": "assets/props/jp-red-pine.webp",
@@ -389,11 +389,11 @@
     },
     {
       "path": "assets/props/de-mg42-nest.webp",
-      "width": 460,
-      "height": 256,
-      "bytes": 32002,
-      "sha256": "7f7b9d3208caa499e3974fba584a6d81837ccc7db71feb6b564da1a5a467e63a",
-      "source": "art-source/vidu/德国环境物件与机枪堡-01.webp"
+      "width": 1100,
+      "height": 500,
+      "bytes": 193062,
+      "sha256": "3533f04d4a4ab9af8321643dc6d355d5c30dfc32d482e2d560d6b622d3cb91a0",
+      "source": "art-source/vidu/德国MG42重机枪四人组-01.webp"
     },
     {
       "path": "assets/props/de-beech-tree.webp",
@@ -437,11 +437,11 @@
     },
     {
       "path": "assets/props/us-m2-nest.webp",
-      "width": 260,
-      "height": 178,
-      "bytes": 13272,
-      "sha256": "540eb0089fbb9b69033b58dffe548fc69ec98c2e45e71b31d841ff578d1d301e",
-      "source": "art-source/vidu/美国环境物件与机枪堡-02.webp"
+      "width": 1100,
+      "height": 452,
+      "bytes": 142622,
+      "sha256": "291a5f89edac54c470062ea17b47d9f29a75c041f6a8be7eaf1fa0de87ac95b5",
+      "source": "art-source/vidu/美国M2重机枪四人组-01.webp"
     },
     {
       "path": "assets/props/us-monterey-cypress.webp",

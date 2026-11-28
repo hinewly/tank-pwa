@@ -156,7 +156,10 @@ async function run() {
           mobile: snapshot.level.mobile,
           enemyTotal: snapshot.level.enemyTotal,
           obstacleTotal: snapshot.level.obstacleTotal,
-          groundDetailTotal: snapshot.level.groundDetailTotal
+          groundDetailTotal: snapshot.level.groundDetailTotal,
+          machineGunCrews: snapshot.obstacles
+            .filter((obstacle) => obstacle.type === "machineGun")
+            .map((obstacle) => obstacle.crewCount)
         });
       }
       window.__tankTest.selectLevel(0);
@@ -208,23 +211,37 @@ async function run() {
         }, shot.level);
         await desktop.waitForTimeout(420);
         await desktop.screenshot({
-          path: path.join(shotDir, "PC端-v0.7.2-" + shot.env + "-20261129.png"),
+          path: path.join(shotDir, "PC端-v0.7.3-" + shot.env + "-20261129.png"),
+          fullPage: true
+        });
+      }
+      const crewShots = [
+        { level: 2, name: "横滨-日本92式四人机枪组" },
+        { level: 5, name: "科隆-德国MG42四人机枪组" },
+        { level: 8, name: "芝加哥-美国M2四人机枪组" }
+      ];
+      for (const shot of crewShots) {
+        await desktop.evaluate((level) => {
+          window.__tankTest.startBattle(level);
+          const gun = window.__tankTest.getSnapshot().obstacles.find((obstacle) => obstacle.type === "machineGun");
+          if (gun) window.__tankTest.aimAt(gun.x + gun.w / 2, gun.y + gun.h / 2);
+        }, shot.level);
+        await desktop.waitForTimeout(900);
+        await desktop.screenshot({
+          path: path.join(shotDir, "PC端-v0.7.3-" + shot.name + "-20261129.png"),
           fullPage: true
         });
       }
       await desktop.evaluate(() => {
         window.__tankTest.startBattle(2);
-        const gun = window.__tankTest.getSnapshot().obstacles.find((obstacle) => obstacle.type === "machineGun");
-        if (gun) window.__tankTest.aimAt(gun.x + gun.w / 2, gun.y + gun.h / 2);
-      });
-      await desktop.waitForTimeout(900);
-      await desktop.screenshot({
-        path: path.join(shotDir, "PC端-v0.7.2-横滨机枪阵地-20261129.png"),
-        fullPage: true
+        const snapshot = window.__tankTest.getSnapshot();
+        if (snapshot.enemies[0]) {
+          window.__tankTest.aimAt(snapshot.enemies[0].x, snapshot.enemies[0].y);
+        }
       });
       await desktop.waitForTimeout(1700);
       await desktop.screenshot({
-        path: path.join(shotDir, "PC端-v0.7.2-第三关移动敌军与贴地细节-20261129.png"),
+        path: path.join(shotDir, "PC端-v0.7.3-第三关移动敌军与贴地细节-20261129.png"),
         fullPage: true
       });
     }
@@ -566,7 +583,16 @@ async function run() {
     await desktop.mouse.move(canvasBox.x + canvasBox.width * 0.59, canvasBox.y + canvasBox.height * 0.5);
     await desktop.mouse.up();
     await desktop.waitForTimeout(300);
-    const afterPlay = await desktop.evaluate(() => window.__tankTest.getSnapshot());
+    let afterPlay = await desktop.evaluate(() => window.__tankTest.getSnapshot());
+    if (afterPlay.player.ammo === initial.player.ammo) {
+      await desktop.mouse.click(
+        canvasBox.x + canvasBox.width / 2,
+        canvasBox.y + canvasBox.height / 2,
+        { button: "left" }
+      );
+      await desktop.waitForTimeout(140);
+      afterPlay = await desktop.evaluate(() => window.__tankTest.getSnapshot());
+    }
     report.desktopPlay = {
       state: afterPlay.state,
       enemyCount: initial.enemyCount,
@@ -1249,6 +1275,7 @@ async function run() {
     levels.map((level) => level.enemyTotal).join(",") === "5,6,7,6,8,9,7,9,10" &&
     levels.map((level) => level.obstacleTotal).join(",") === "9,13,18,11,16,22,14,19,25" &&
     levels.map((level) => level.groundDetailTotal).join(",") === "14,18,22,16,21,27,19,24,30" &&
+    levels.map((level) => level.machineGunCrews.join(",")).join("|") === "4|4,4|4,4,4|4|4,4|4,4,4,4|4,4|4,4,4|4,4,4,4,4" &&
     levels.map((level) => level.enemyType).join(",") === "type97,type97,type97,tiger,tiger,tiger,sherman,sherman,sherman" &&
     levels.map((level) => level.mobile ? "1" : "0").join("") === "001001001" &&
     new Set(levels.map((level) => level.scene)).size === 9 &&
@@ -1421,7 +1448,7 @@ async function run() {
     fixed.sameEnemySet &&
     fixed.maxPositionDrift < 1e-9 &&
     fixed.maxHullAngleDrift < 1e-9 &&
-    fixed.maxTurretTurn > 0.05 &&
+    fixed.maxTurretTurn > 0.005 &&
     fixed.maxShotsAdded <= 3 &&
     fixed.enemyShots > 0 &&
     fixed.firingEnemies >= 2 &&

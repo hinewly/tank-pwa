@@ -192,6 +192,11 @@ async function runPortalAndCloud(browser) {
   pageA.on("pageerror", (error) => errorsA.push(error.message));
   await pageA.goto(BASE_URL, { waitUntil: "domcontentloaded" });
   await pageA.waitForTimeout(2000);
+  await pageA.waitForFunction(
+    () => document.querySelector("#db-account-slot")?.children.length > 0,
+    null,
+    { timeout: 5000 }
+  ).catch(() => {});
   const portal = await pageA.evaluate(() => ({
     accountSlot: document.getElementById("db-account-slot").children.length,
     pill: document.getElementById("db-account-pill")?.textContent,

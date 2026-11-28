@@ -75,6 +75,12 @@ GROUND_DETAIL_ATLAS = {
     "content_bottom": 960,
 }
 
+CREW_ASSETS = [
+    ("日本92式重机枪四人组-01.webp", "jp-mg92-nest"),
+    ("德国MG42重机枪四人组-01.webp", "de-mg42-nest"),
+    ("美国M2重机枪四人组-01.webp", "us-m2-nest"),
+]
+
 
 def fix_webp_extensions() -> None:
     for path in SOURCE.iterdir():
@@ -382,6 +388,38 @@ def process_asset_atlas(atlas: dict, output_dir: str, manifest: list[dict]) -> N
         })
 
 
+def process_crew_assets(manifest: list[dict]) -> None:
+    for filename, asset_id in CREW_ASSETS:
+        source = SOURCE / filename
+        image = Image.open(source).convert("RGB")
+        # Vidu 免费导出会在右下角带水印；人物组都位于画面上部，因此统一裁掉底部区域。
+        content_bottom = round(image.height * 0.89)
+        region = image.crop((0, 0, image.width, content_bottom))
+        rgba = alpha_from_white(region, threshold=242)
+        alpha = np.array(rgba)[:, :, 3]
+        ys, xs = np.where(alpha > 8)
+        if not len(xs):
+            raise RuntimeError(f"empty crew asset {filename}")
+        padding = 14
+        crop = rgba.crop((
+            max(0, int(xs.min()) - padding),
+            max(0, int(ys.min()) - padding),
+            min(rgba.width, int(xs.max()) + 1 + padding),
+            min(rgba.height, int(ys.max()) + 1 + padding),
+        ))
+        crop = resize_max(crop, 1100)
+        output = PUBLIC / "props" / f"{asset_id}.webp"
+        save_webp(crop, output, quality=92)
+        manifest.append({
+            "path": str(output.relative_to(ROOT / "public")),
+            "width": crop.width,
+            "height": crop.height,
+            "bytes": output.stat().st_size,
+            "sha256": sha256(output),
+            "source": str(source.relative_to(ROOT)),
+        })
+
+
 def process_campaign_assets(manifest: list[dict]) -> None:
     for filename, asset_id in CAMPAIGN_BACKDROPS:
         source = SOURCE / filename
@@ -400,6 +438,7 @@ def process_campaign_assets(manifest: list[dict]) -> None:
     for atlas in PROP_ATLASES:
         process_asset_atlas(atlas, "props", manifest)
     process_asset_atlas(GROUND_DETAIL_ATLAS, "ground-details", manifest)
+    process_crew_assets(manifest)
 
 
 def process_cockpit(manifest: list[dict]) -> None:
@@ -439,6 +478,9 @@ def main() -> None:
     process_backdrops(manifest)
     process_campaign_assets(manifest)
     process_cockpit(manifest)
+    # 四人机枪组会覆盖原无人阵地图，按运行时路径去重并保留最后处理的正式来源。
+    manifest_by_path = {item["path"]: item for item in manifest}
+    manifest = list(manifest_by_path.values())
     total = sum(item["bytes"] for item in manifest)
     payload = {
         "generated": "tools/process-vidu-assets.py",

@@ -356,6 +356,7 @@ window.TankData = (() => {
         h: 40,
         type: "machineGun",
         artVariant: country,
+        crewCount: 4,
         hostile: true
       };
     });
@@ -611,7 +612,7 @@ window.TankData = (() => {
       label: "重机枪阵地",
       hp: 120,
       destructible: true,
-      height: 42,
+      height: 62,
       fill: "#65533b",
       edge: "#95805f",
       pattern: "#32291d"

@@ -9,7 +9,7 @@
   const LEVELS = D.LEVELS;
   const VIEW_W = 1280;
   const VIEW_H = 720;
-  const APP_VERSION = "v0.7.2";
+  const APP_VERSION = "v0.7.3";
   const FOV = 1.72;
   const HALF_FOV = FOV / 2;
   const BASE_FOCAL = (VIEW_W / 2) / Math.tan(HALF_FOV);
@@ -2268,6 +2268,27 @@
       ctx.fillStyle = p > 0.45 ? "#d4b66a" : "#d56b4d";
       ctx.fillRect(barX, y - 8, barWidth * p, 5);
     }
+    if (obstacle.type === "machineGun" && !obstacle.destroyed) {
+      const squadNames = {
+        japan: "日本 92 式机枪组 · 4人",
+        germany: "德国 MG42 机枪组 · 4人",
+        usa: "美国 M2 机枪组 · 4人"
+      };
+      const label = (squadNames[obstacle.artVariant] || "重机枪组") + " · " + Math.round(projection.distance) + "m";
+      ctx.font = "700 11px -apple-system,'PingFang SC',sans-serif";
+      const labelWidth = Math.max(94, ctx.measureText(label).width + 20);
+      const labelY = y - (obstacle.hp < obstacle.maxHp ? 27 : 20);
+      ctx.fillStyle = "rgba(78,20,14,.88)";
+      roundedRect(projection.x - labelWidth / 2, labelY, labelWidth, 19, 4);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,118,82,.68)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = "#ffd5c3";
+      ctx.textAlign = "center";
+      ctx.fillText(label, projection.x, labelY + 13);
+      ctx.textAlign = "left";
+    }
     ctx.restore();
   };
 
@@ -3679,7 +3700,7 @@
   const registerSw = () => {
     if (!("serviceWorker" in navigator)) return;
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./service-worker.js?v=25").then((registration) => {
+      navigator.serviceWorker.register("./service-worker.js?v=26").then((registration) => {
         registration.update().catch(() => {});
         registration.addEventListener("updatefound", () => {
           const installing = registration.installing;
@@ -3977,6 +3998,7 @@
       obstacles: obstacles.map((obstacle) => ({
         type: obstacle.type,
         variant: obstacle.artVariant || "",
+        crewCount: obstacle.crewCount || 0,
         x: obstacle.x,
         y: obstacle.y,
         w: obstacle.w,
