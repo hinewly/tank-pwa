@@ -140,11 +140,15 @@ window.TankData = (() => {
     playerSpawn: { x: 2200, y: 2000, angle: -Math.PI / 2 }
   };
   const SCENES = {
-    europe: { label: "欧洲废墟", backdrop: "europe", groundTint: "rgba(77,85,53,.10)" },
-    forest: { label: "稀疏森林", backdrop: "forest", groundTint: "rgba(35,64,38,.16)" },
-    desert: { label: "沙石荒漠", backdrop: "desert", groundTint: "rgba(159,126,70,.10)" },
-    plain: { label: "开阔平原", backdrop: "plain", groundTint: "rgba(111,119,67,.08)" },
-    coast: { label: "海岸沙丘", backdrop: "desert", groundTint: "rgba(72,139,151,.12)", coast: true }
+    "japan-coast": { label: "冲绳·庆良间蓝岸", backdrop: "japan-coast", country: "japan", groundTint: "rgba(196,173,116,.16)" },
+    "japan-mountain": { label: "富士山麓", backdrop: "japan-mountain", country: "japan", groundTint: "rgba(64,78,48,.18)" },
+    "japan-city": { label: "横滨·港湾都市", backdrop: "japan-city", country: "japan", groundTint: "rgba(90,102,104,.13)" },
+    "germany-coast": { label: "吕根岛·白垩海岸", backdrop: "germany-coast", country: "germany", groundTint: "rgba(101,112,95,.15)" },
+    "germany-mountain": { label: "巴伐利亚·阿尔卑斯山麓", backdrop: "germany-mountain", country: "germany", groundTint: "rgba(61,82,52,.18)" },
+    "germany-city": { label: "科隆·莱茵港", backdrop: "germany-city", country: "germany", groundTint: "rgba(92,94,86,.15)" },
+    "usa-coast": { label: "加州·大苏尔海岸", backdrop: "usa-coast", country: "usa", groundTint: "rgba(155,126,75,.14)" },
+    "usa-mountain": { label: "科罗拉多·落基山口", backdrop: "usa-mountain", country: "usa", groundTint: "rgba(73,88,59,.16)" },
+    "usa-city": { label: "芝加哥·密歇根湖滨", backdrop: "usa-city", country: "usa", groundTint: "rgba(92,98,96,.15)" }
   };
 
   // 十面合围：中心留出机动空间，四周设可摧毁掩体、硬掩体和多条换位路线。
@@ -235,12 +239,30 @@ window.TankData = (() => {
   }));
 
   const sceneCoverTypes = {
-    europe: ["concrete", "wood", "sandbag", "earth"],
-    forest: ["tree", "tree", "wood", "earth", "sandbag"],
-    desert: ["concrete", "sandbag", "earth", "wood"],
-    plain: ["sandbag", "earth", "wood", "concrete"],
-    coast: ["wood", "sandbag", "concrete", "earth"]
+    "japan-coast": ["tree", "rock", "beachObstacle", "sandbag", "wood"],
+    "japan-mountain": ["tree", "tree", "rock", "earth", "wood"],
+    "japan-city": ["cityBuilding", "cityProp", "concrete", "sandbag", "rock"],
+    "germany-coast": ["rock", "tree", "beachObstacle", "sandbag", "concrete"],
+    "germany-mountain": ["tree", "rock", "rock", "earth", "wood"],
+    "germany-city": ["cityBuilding", "cityProp", "concrete", "wood", "sandbag"],
+    "usa-coast": ["tree", "rock", "beachObstacle", "sandbag", "wood"],
+    "usa-mountain": ["tree", "rock", "earth", "wood", "rock"],
+    "usa-city": ["cityBuilding", "cityProp", "concrete", "sandbag", "cityProp"]
   };
+
+  const sceneGroundDetailTypes = {
+    "japan-coast": ["track-ruts", "shell-crater", "casings", "sandbag-debris"],
+    "japan-mountain": ["track-ruts", "shell-crater", "burn-scar", "concrete-debris"],
+    "japan-city": ["track-ruts", "concrete-debris", "casings", "burn-scar"],
+    "germany-coast": ["track-ruts", "shell-crater", "casings", "concrete-debris"],
+    "germany-mountain": ["track-ruts", "shell-crater", "burn-scar", "sandbag-debris"],
+    "germany-city": ["track-ruts", "concrete-debris", "burn-scar", "casings"],
+    "usa-coast": ["track-ruts", "shell-crater", "casings", "sandbag-debris"],
+    "usa-mountain": ["track-ruts", "shell-crater", "burn-scar", "concrete-debris"],
+    "usa-city": ["track-ruts", "concrete-debris", "casings", "burn-scar"]
+  };
+
+  const sceneCountry = (scene) => (SCENES[scene] && SCENES[scene].country) || "germany";
 
   const makeCoverField = (scene, count, seed) => {
     const rand = sceneRandom(seed);
@@ -254,19 +276,87 @@ window.TankData = (() => {
       let w = 54 + Math.round(rand() * 86);
       let h = 34 + Math.round(rand() * 30);
       if (type === "tree") {
-        w = 28;
-        h = 28;
+        w = 34;
+        h = 30;
+      } else if (type === "rock") {
+        w = 54 + Math.round(rand() * 46);
+        h = 32 + Math.round(rand() * 24);
+      } else if (type === "beachObstacle") {
+        w = 42 + Math.round(rand() * 22);
+        h = 42;
+      } else if (type === "cityBuilding") {
+        w = 94 + Math.round(rand() * 44);
+        h = 42;
+      } else if (type === "cityProp") {
+        w = 58 + Math.round(rand() * 28);
+        h = 30 + Math.round(rand() * 16);
       } else if (type === "sandbag" || type === "earth") {
         w = Math.max(w, 74);
         h = Math.min(h, 42);
       }
       if (!horizontal) [w, h] = [h, w];
+      const country = sceneCountry(scene);
+      let artVariant = country;
+      if (type === "tree") {
+        const treeVariants = {
+          japan: ["japan", "japan-black-pine", "japan-bamboo-thicket"],
+          germany: ["germany", "germany-alpine-spruce"],
+          usa: ["usa", "usa-ponderosa-pine", "usa-scrub-oak"]
+        };
+        const variants = treeVariants[country] || [country];
+        artVariant = variants[Math.floor(rand() * variants.length)];
+      } else if (type === "rock" && country === "germany") {
+        artVariant = rand() > 0.55 ? "germany-moss-rock" : "germany";
+      }
+      if (type === "cityBuilding") artVariant = ["brick", "warehouse", "office"][Math.floor(rand() * 3)];
+      if (type === "cityProp") artVariant = ["barrier", "street", "truck"][Math.floor(rand() * 3)];
       return {
         x: Math.round(center.x + Math.cos(angle) * radius - w / 2),
         y: Math.round(center.y + Math.sin(angle) * radius - h / 2),
         w,
         h,
-        type
+        type,
+        artVariant
+      };
+    });
+  };
+
+  // 贴地细节只负责视觉，不参与碰撞、命中或击杀统计；越靠近玩家越能压住 billboard 的悬浮感。
+  const makeGroundDetails = (scene, count, seed) => {
+    const rand = sceneRandom(seed ^ 0x6d2b79f5);
+    const center = WORLD.playerSpawn;
+    const types = sceneGroundDetailTypes[scene] || ["track-ruts", "shell-crater", "casings", "burn-scar"];
+    return Array.from({ length: count }, (_, index) => {
+      const angle = index / count * Math.PI * 2 + (rand() - 0.5) * 0.5;
+      const radius = 260 + rand() * 560;
+      const type = types[Math.floor(rand() * types.length)];
+      return {
+        x: Math.round(center.x + Math.cos(angle) * radius),
+        y: Math.round(center.y + Math.sin(angle) * radius),
+        w: Math.round(48 + rand() * 54),
+        h: Math.round(24 + rand() * 30),
+        type: "groundDetail",
+        artVariant: type,
+        decorative: true
+      };
+    });
+  };
+
+  const makeMachineGunPosts = (scene, count, minDistance, maxDistance, seed) => {
+    const rand = sceneRandom(seed);
+    const center = WORLD.playerSpawn;
+    const country = sceneCountry(scene);
+    return Array.from({ length: count }, (_, index) => {
+      const angle = -Math.PI / 2 + ((index + 0.5) / Math.max(1, count) - 0.5) * 2.2 + (rand() - 0.5) * 0.16;
+      const radius = minDistance + rand() * (maxDistance - minDistance);
+      return {
+        x: Math.round(center.x + Math.cos(angle) * radius - 20),
+        y: Math.round(center.y + Math.sin(angle) * radius - 20),
+        w: 40,
+        h: 40,
+        type: "machineGun",
+        artVariant: country,
+        hostile: true
       };
     });
   };
@@ -287,152 +377,151 @@ window.TankData = (() => {
 
   const LEVELS = [
     {
-      id: "outpost",
+      id: "okinawa-coast",
       label: "第 1 关",
-      title: "前哨接触",
-      scene: "europe",
-      enemyType: "tiger",
-      hint: "欧洲废墟 · 5 辆虎式 · 近距离教学",
-      intro: "欧洲前哨只有 5 辆虎式，掩体稀疏。先熟悉炮塔、履带和单发装填，再进入林地。",
+      title: "庆良间蓝岸",
+      scene: "japan-coast",
+      enemyType: "type97",
+      hint: "冲绳海岸 · 5 辆 97 式 · 海滩入门",
+      intro: "冲绳庆良间海岸，5 辆日本 97 式沿滩头展开。先熟悉远距红标、炮长镜和滩头障碍。",
       enemyTotal: 5,
       obstacles: [
-        ...shiftOldObstacles(LEVEL_ONE_OBSTACLES),
-        { x: 2170, y: 1510, w: 60, h: 140, type: "concrete" },
-        { x: 1980, y: 1660, w: 160, h: 50, type: "concrete" }
+        ...makeMachineGunPosts("japan-coast", 1, 480, 650, 101),
+        ...makeCoverField("japan-coast", 8, 1001)
       ],
-      spawns: makeArcSpawns(5, 620, 820, -Math.PI / 2, 1.15, 101)
+      groundDetails: makeGroundDetails("japan-coast", 14, 2101),
+      spawns: makeArcSpawns(5, 650, 840, -Math.PI / 2, 1.2, 101)
     },
     {
-      id: "forest-edge",
+      id: "fuji-foothills",
       label: "第 2 关",
-      title: "林缘伏击",
-      scene: "forest",
-      enemyType: "tiger",
-      hint: "稀疏森林 · 6 辆虎式 · 树木与倒木",
-      intro: "林缘出现 6 辆虎式，树干和倒木会切碎炮线。寻找树间缺口，再抬炮越过低矮工事。",
+      title: "富士山麓",
+      scene: "japan-mountain",
+      enemyType: "type97",
+      hint: "富士山地 · 6 辆 97 式 · 树木与岩坡",
+      intro: "富士山麓的针叶林和熔岩坡切碎炮线。利用树木遮挡，再寻找山口的射击窗口。",
       enemyTotal: 6,
-      obstacles: makeCoverField("forest", 11, 202),
-      spawns: makeArcSpawns(6, 760, 960, -Math.PI / 2, 1.35, 102)
+      obstacles: [
+        ...makeMachineGunPosts("japan-mountain", 2, 430, 620, 102),
+        ...makeCoverField("japan-mountain", 11, 1002)
+      ],
+      groundDetails: makeGroundDetails("japan-mountain", 18, 2102),
+      spawns: makeArcSpawns(6, 900, 1100, -Math.PI / 2, 1.5, 102)
     },
     {
-      id: "desert-ridge",
+      id: "yokohama-harbor",
       label: "第 3 关",
-      title: "沙脊推进",
-      scene: "desert",
-      enemyType: "tiger",
-      hint: "沙石荒漠 · 7 辆虎式 · 中距离对射",
-      intro: "荒漠视野开阔，7 辆虎式散布在沙脊后方。利用石墙挡炮，再绕到侧面。",
+      title: "横滨港湾",
+      scene: "japan-city",
+      enemyType: "type97",
+      hint: "横滨城区 · 7 辆可移动 97 式 · 重机枪阵地",
+      intro: "横滨港区的仓库和轨道形成近距离炮线。日本坦克开始移动，重机枪阵地会压制开阔街道。",
       enemyTotal: 7,
-      obstacles: makeCoverField("desert", 13, 303),
-      spawns: makeArcSpawns(7, 920, 1120, -Math.PI / 2, 1.5, 103)
+      mobile: true,
+      obstacles: [
+        ...makeMachineGunPosts("japan-city", 3, 360, 620, 103),
+        ...makeCoverField("japan-city", 15, 1003)
+      ],
+      groundDetails: makeGroundDetails("japan-city", 22, 2103),
+      spawns: makeArcSpawns(7, 1080, 1300, -Math.PI / 2, 2, 103)
     },
     {
-      id: "plain-fire",
+      id: "ruegen-coast",
       label: "第 4 关",
-      title: "平原火线",
-      scene: "plain",
+      title: "吕根白崖",
+      scene: "germany-coast",
       enemyType: "tiger",
-      hint: "开阔平原 · 8 辆虎式 · 远距标签",
-      intro: "开阔平原没有天然遮挡，远距敌车会出现红色距离标签。开镜清除远端威胁，再向中心推进。",
-      enemyTotal: 8,
-      obstacles: makeCoverField("plain", 14, 404),
-      spawns: makeArcSpawns(8, 1080, 1280, -Math.PI / 2, 1.8, 104)
+      hint: "吕根海岸 · 6 辆虎式 · 白垩悬崖",
+      intro: "波罗的海白垩海岸，虎式借助卵石滩和断崖部署。开局先处理远程炮台。",
+      enemyTotal: 6,
+      obstacles: [
+        ...makeMachineGunPosts("germany-coast", 1, 430, 680, 104),
+        ...makeCoverField("germany-coast", 10, 1004)
+      ],
+      groundDetails: makeGroundDetails("germany-coast", 16, 2104),
+      spawns: makeArcSpawns(6, 900, 1120, -Math.PI / 2, 1.6, 104)
     },
     {
-      id: "coast-head",
+      id: "bavaria-alps",
       label: "第 5 关",
-      title: "滩头铁幕",
-      scene: "coast",
+      title: "楚格峰麓",
+      scene: "germany-mountain",
       enemyType: "tiger",
-      hint: "海岸沙丘 · 9 辆虎式 · 德国战役终点",
-      intro: "滩头沙丘与拒马形成多层火力线。9 辆虎式在海岸后方，先狙击外围再突破中央。",
-      enemyTotal: 9,
-      obstacles: makeCoverField("coast", 16, 505),
-      spawns: makeArcSpawns(9, 1250, 1460, -Math.PI / 2, 2.2, 105)
-    },
-    {
-      id: "palm-gap",
-      label: "第 6 关",
-      title: "椰林缺口",
-      scene: "coast",
-      enemyType: "type97",
-      hint: "海岸沙丘 · 8 辆 97 式 · 一炮击毁",
-      intro: "日本 97 式装甲较薄，正面通常一炮击毁。敌军数量减少，但炮塔转向更快。",
+      hint: "阿尔卑斯山地 · 8 辆虎式 · 高地炮线",
+      intro: "巴伐利亚山麓的巨岩、针叶林和溪谷形成分层火力。利用低洼路线换位。",
       enemyTotal: 8,
-      obstacles: makeCoverField("coast", 15, 606),
-      spawns: makeArcSpawns(8, 1350, 1580, -Math.PI / 2, 2.7, 106)
+      obstacles: [
+        ...makeMachineGunPosts("germany-mountain", 2, 430, 680, 105),
+        ...makeCoverField("germany-mountain", 14, 1005)
+      ],
+      groundDetails: makeGroundDetails("germany-mountain", 21, 2105),
+      spawns: makeArcSpawns(8, 1100, 1350, -Math.PI / 2, 2.2, 105)
     },
     {
-      id: "forest-crossfire",
+      id: "cologne-city",
+      label: "第 6 关",
+      title: "科隆莱茵港",
+      scene: "germany-city",
+      enemyType: "tiger",
+      hint: "科隆城区 · 9 辆可移动虎式 · 城市机枪网",
+      intro: "莱茵港仓库与铁轨形成狭窄射界。虎式开始移动，重机枪阵地封锁主要街道。",
+      enemyTotal: 9,
+      mobile: true,
+      obstacles: [
+        ...makeMachineGunPosts("germany-city", 4, 340, 660, 106),
+        ...makeCoverField("germany-city", 18, 1006)
+      ],
+      groundDetails: makeGroundDetails("germany-city", 27, 2106),
+      spawns: makeArcSpawns(9, 1280, 1520, -Math.PI / 2, 2.6, 106)
+    },
+    {
+      id: "big-sur-coast",
       label: "第 7 关",
-      title: "密林交叉火",
-      scene: "forest",
-      enemyType: "type97",
-      hint: "稀疏森林 · 9 辆 97 式 · 树间穿插",
-      intro: "树线变成交叉阵地，9 辆 97 式从林间缺口瞄准。利用树干遮挡，再快速探头开火。",
-      enemyTotal: 9,
-      obstacles: makeCoverField("forest", 18, 707),
-      spawns: makeArcSpawns(9, 1400, 1650, -Math.PI / 2, 3, 107)
+      title: "大苏尔海岸",
+      scene: "usa-coast",
+      enemyType: "sherman",
+      hint: "太平洋海岸 · 7 辆谢尔曼 · 远距狙击",
+      intro: "大苏尔海岬视野开阔，谢尔曼藏在草坡和柏树后。红色远距标签会标出优先狙击目标。",
+      enemyTotal: 7,
+      obstacles: [
+        ...makeMachineGunPosts("usa-coast", 2, 450, 700, 107),
+        ...makeCoverField("usa-coast", 12, 1007)
+      ],
+      groundDetails: makeGroundDetails("usa-coast", 19, 2107),
+      spawns: makeArcSpawns(7, 1100, 1320, -Math.PI / 2, 2.4, 107)
     },
     {
-      id: "desert-ring",
+      id: "rocky-pass",
       label: "第 8 关",
-      title: "黄沙包围",
-      scene: "desert",
-      enemyType: "type97",
-      hint: "沙石荒漠 · 10 辆 97 式 · 半环合围",
-      intro: "97 式沿半环展开，红色标签会标出 1300m 外的安全狙击窗口。先远后近。",
-      enemyTotal: 10,
-      obstacles: makeCoverField("desert", 20, 808),
-      spawns: makeArcSpawns(10, 1420, 1720, -Math.PI / 2, 3.4, 108)
-    },
-    {
-      id: "sherman-line",
-      label: "第 9 关",
-      title: "谢尔曼阵线",
-      scene: "europe",
+      title: "落基山口",
+      scene: "usa-mountain",
       enemyType: "sherman",
-      hint: "欧洲废墟 · 9 辆谢尔曼 · 正面通常两炮",
-      intro: "谢尔曼正面装甲需要两炮，侧后仍是一炮窗口。利用废墟换位，不要停在开阔地。",
+      hint: "落基山地 · 9 辆谢尔曼 · 山岩与松林",
+      intro: "落基山口用巨岩和松林切出多层炮线。先清除山脊上的远程目标，再沿谷地推进。",
       enemyTotal: 9,
-      obstacles: makeCoverField("europe", 18, 909),
-      spawns: makeArcSpawns(9, 1430, 1720, -Math.PI / 2, 3.8, 109)
+      obstacles: [
+        ...makeMachineGunPosts("usa-mountain", 3, 400, 680, 108),
+        ...makeCoverField("usa-mountain", 16, 1008)
+      ],
+      groundDetails: makeGroundDetails("usa-mountain", 24, 2108),
+      spawns: makeArcSpawns(9, 1320, 1600, -Math.PI / 2, 3, 108)
     },
     {
-      id: "forest-pincer",
-      label: "第 10 关",
-      title: "林地钳形",
-      scene: "forest",
+      id: "chicago-lakefront",
+      label: "第 9 关",
+      title: "芝加哥湖滨",
+      scene: "usa-city",
       enemyType: "sherman",
-      hint: "稀疏森林 · 10 辆谢尔曼 · 左右夹击",
-      intro: "谢尔曼从林地两翼压来，树干会遮住部分车体。先用炮长镜寻找红色远距目标。",
+      hint: "芝加哥城区 · 10 辆可移动谢尔曼 · 最终合围",
+      intro: "密歇根湖滨的仓储街道变成最终机动战场。谢尔曼会穿插换位，重机枪阵地封锁路口。",
       enemyTotal: 10,
-      obstacles: makeCoverField("forest", 22, 1010),
-      spawns: makeArcSpawns(10, 1470, 1780, -Math.PI / 2, 4.3, 110)
-    },
-    {
-      id: "coast-slope",
-      label: "第 11 关",
-      title: "海岸反斜面",
-      scene: "coast",
-      enemyType: "sherman",
-      hint: "海岸沙丘 · 11 辆谢尔曼 · 超距狙击",
-      intro: "大部分谢尔曼位于你的火炮射程内、但在敌军射程外。开镜逐个清除，再进入 1300m 威胁圈。",
-      enemyTotal: 11,
-      obstacles: makeCoverField("coast", 24, 1111),
-      spawns: makeArcSpawns(11, 1500, 1840, -Math.PI / 2, 5, 111)
-    },
-    {
-      id: "steel-encirclement",
-      label: "第 12 关",
-      title: "钢铁合围",
-      scene: "europe",
-      enemyType: "mixed",
-      hint: "欧洲废墟 · 12 辆混合坦克 · 最终十面合围",
-      intro: "虎式与谢尔曼组成最终合围。外围目标先用 3.2× 炮长镜点名，近处再靠掩体和侧后装甲决胜。",
-      enemyTotal: 12,
-      obstacles: shiftOldObstacles(OBSTACLES),
-      spawns: makeArcSpawns(12, 1520, 1900, -Math.PI / 2, Math.PI * 2, 112)
+      mobile: true,
+      obstacles: [
+        ...makeMachineGunPosts("usa-city", 5, 320, 660, 109),
+        ...makeCoverField("usa-city", 20, 1009)
+      ],
+      groundDetails: makeGroundDetails("usa-city", 30, 2109),
+      spawns: makeArcSpawns(10, 1450, 1780, -Math.PI / 2, 3.4, 109)
     }
   ];
 
@@ -477,10 +566,55 @@ window.TankData = (() => {
       label: "战地树木",
       hp: 160,
       destructible: true,
-      height: 132,
+      height: 150,
       fill: "#35472f",
       edge: "#6d7651",
       pattern: "#202b1d"
+    },
+    rock: {
+      label: "岩石",
+      hp: 240,
+      destructible: true,
+      height: 72,
+      fill: "#77766d",
+      edge: "#aaa89c",
+      pattern: "#4f5049"
+    },
+    beachObstacle: {
+      label: "滩头拒马",
+      hp: 100,
+      destructible: true,
+      height: 48,
+      fill: "#60452c",
+      edge: "#94724c",
+      pattern: "#382819"
+    },
+    cityBuilding: {
+      label: "街区建筑",
+      hp: null,
+      destructible: false,
+      height: 230,
+      fill: "#55595a",
+      edge: "#929795",
+      pattern: "#343839"
+    },
+    cityProp: {
+      label: "街道物件",
+      hp: 180,
+      destructible: true,
+      height: 64,
+      fill: "#4f5352",
+      edge: "#8d918c",
+      pattern: "#2f3331"
+    },
+    machineGun: {
+      label: "重机枪阵地",
+      hp: 120,
+      destructible: true,
+      height: 42,
+      fill: "#65533b",
+      edge: "#95805f",
+      pattern: "#32291d"
     },
     wreck: {
       label: "坦克残骸",
@@ -490,6 +624,15 @@ window.TankData = (() => {
       fill: "#252821",
       edge: "#5c5e52",
       pattern: "#11130f"
+    },
+    groundDetail: {
+      label: "战场地面细节",
+      hp: null,
+      destructible: false,
+      height: 0,
+      fill: "#4b3d2a",
+      edge: "#7b6b4e",
+      pattern: "#2c2519"
     }
   };
 
@@ -514,7 +657,72 @@ window.TankData = (() => {
       variants: { fallen: "assets/cover-variants/fallen-log.webp" }
     },
     earth: { normal: "assets/covers/earth.webp", damaged: "", aspect: 2.0 },
-    tree: { normal: "", damaged: "", aspect: 0.72 },
+    tree: {
+      normal: "assets/props/jp-red-pine.webp",
+      damaged: "",
+      aspect: 0.8,
+      variants: {
+        japan: "assets/props/jp-red-pine.webp",
+        "japan-black-pine": "assets/props/jp-black-pine.webp",
+        "japan-bamboo-thicket": "assets/props/jp-dense-bamboo.webp",
+        germany: "assets/props/de-beech-tree.webp",
+        "germany-alpine-spruce": "assets/props/de-alpine-spruce.webp",
+        usa: "assets/props/us-monterey-cypress.webp",
+        "usa-ponderosa-pine": "assets/props/us-ponderosa-pine.webp",
+        "usa-scrub-oak": "assets/props/us-scrub-oak.webp"
+      }
+    },
+    rock: {
+      normal: "assets/props/jp-coral-rock.webp",
+      damaged: "",
+      aspect: 1.4,
+      variants: {
+        japan: "assets/props/jp-coral-rock.webp",
+        germany: "assets/props/de-limestone-rock.webp",
+        "germany-moss-rock": "assets/props/de-moss-rock.webp",
+        usa: "assets/props/us-granite-boulder.webp"
+      }
+    },
+    beachObstacle: {
+      normal: "assets/props/jp-beach-obstacle.webp",
+      damaged: "",
+      aspect: 1.4,
+      variants: {
+        japan: "assets/props/jp-beach-obstacle.webp",
+        germany: "assets/props/de-log-barricade.webp",
+        usa: "assets/props/us-hedgehog.webp"
+      }
+    },
+    machineGun: {
+      normal: "assets/props/jp-mg92-nest.webp",
+      damaged: "",
+      aspect: 1.8,
+      variants: {
+        japan: "assets/props/jp-mg92-nest.webp",
+        germany: "assets/props/de-mg42-nest.webp",
+        usa: "assets/props/us-m2-nest.webp"
+      }
+    },
+    cityBuilding: {
+      normal: "assets/props/city-brick-ruin.webp",
+      damaged: "",
+      aspect: 0.75,
+      variants: {
+        brick: "assets/props/city-brick-ruin.webp",
+        warehouse: "assets/props/city-warehouse.webp",
+        office: "assets/props/city-office.webp"
+      }
+    },
+    cityProp: {
+      normal: "assets/props/city-barrier-rubble.webp",
+      damaged: "",
+      aspect: 1.6,
+      variants: {
+        barrier: "assets/props/city-barrier-rubble.webp",
+        street: "assets/props/city-street-furniture.webp",
+        truck: "assets/props/city-wreck-truck.webp"
+      }
+    },
     wreck: {
       normal: "assets/wrecks/tank-wreck-side.webp",
       damaged: "",
@@ -523,6 +731,18 @@ window.TankData = (() => {
         front: "assets/wrecks/tank-wreck-front.webp",
         rear: "assets/wrecks/tank-wreck-rear.webp",
         alt: "assets/cover-variants/wreck-alt.webp"
+      }
+    },
+    groundDetail: {
+      normal: "assets/ground-details/track-ruts.webp",
+      aspect: 1.6,
+      variants: {
+        "track-ruts": "assets/ground-details/track-ruts.webp",
+        "shell-crater": "assets/ground-details/shell-crater.webp",
+        casings: "assets/ground-details/casings.webp",
+        "burn-scar": "assets/ground-details/burn-scar.webp",
+        "concrete-debris": "assets/ground-details/concrete-debris.webp",
+        "sandbag-debris": "assets/ground-details/sandbag-debris.webp"
       }
     }
   };
@@ -581,11 +801,15 @@ window.TankData = (() => {
   };
 
   const BACKDROPS = {
-    europe: { label: "欧洲战场", src: "assets/backdrops/europe.webp" },
-    plain: { label: "开阔平原", src: "assets/backdrops/open-plain.webp" },
-    desert: { label: "沙石荒漠", src: "assets/backdrops/desert.webp" },
-    forest: { label: "稀疏林地", src: "assets/backdrops/sparse-forest.webp" },
-    coast: { label: "海岸沙丘", src: "assets/backdrops/desert.webp" }
+    "japan-coast": { label: "冲绳·庆良间蓝岸", src: "assets/scenes/japan-coast.webp" },
+    "japan-mountain": { label: "富士山麓", src: "assets/scenes/japan-mountain.webp" },
+    "japan-city": { label: "横滨·港湾都市", src: "assets/scenes/japan-city.webp" },
+    "germany-coast": { label: "吕根岛·白垩海岸", src: "assets/scenes/germany-coast.webp" },
+    "germany-mountain": { label: "巴伐利亚·阿尔卑斯", src: "assets/scenes/germany-mountain.webp" },
+    "germany-city": { label: "科隆·莱茵港", src: "assets/scenes/germany-city.webp" },
+    "usa-coast": { label: "加州·大苏尔海岸", src: "assets/scenes/usa-coast.webp" },
+    "usa-mountain": { label: "科罗拉多·落基山口", src: "assets/scenes/usa-mountain.webp" },
+    "usa-city": { label: "芝加哥·密歇根湖滨", src: "assets/scenes/usa-city.webp" }
   };
 
   const cloneObstacles = (levelIndex = 2) => {
@@ -610,6 +834,10 @@ window.TankData = (() => {
     COCKPIT_ART,
     BACKDROPS,
     cloneObstacles,
+    cloneGroundDetails: (levelIndex = 0) => {
+      const level = LEVELS[levelIndex] || LEVELS[0];
+      return (level.groundDetails || []).map((detail) => ({ ...detail }));
+    },
     cloneSpawns
   };
 })();

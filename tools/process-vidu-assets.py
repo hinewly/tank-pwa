@@ -32,6 +32,49 @@ BACKDROPS = [
     ("稀疏林地远景全景.webp", "sparse-forest"),
 ]
 
+CAMPAIGN_BACKDROPS = [
+    ("日本冲绳-庆良间海岸-01.jpeg", "japan-coast"),
+    ("日本富士山麓-02.webp", "japan-mountain"),
+    ("日本横滨港湾-03.webp", "japan-city"),
+    ("德国吕根白垩海岸-03.webp", "germany-coast"),
+    ("德国巴伐利亚阿尔卑斯山麓-02.webp", "germany-mountain"),
+    ("德国科隆莱茵港-03.webp", "germany-city"),
+    ("美国大苏尔海岸-03.webp", "usa-coast"),
+    ("美国落基山山口-02.webp", "usa-mountain"),
+    ("美国芝加哥湖滨-03.webp", "usa-city"),
+]
+
+PROP_ATLASES = [
+    {
+        "source": "日本环境物件与机枪堡-02.webp",
+        "items": ["jp-mg92-nest", "jp-red-pine", "jp-bamboo", "jp-coral-rock", "jp-beach-obstacle", "jp-lava-wall"],
+    },
+    {
+        "source": "德国环境物件与机枪堡-01.webp",
+        "items": ["de-mg42-nest", "de-beech-tree", "de-limestone-rock", "de-dragon-teeth", "de-wreck-truck", "de-log-barricade"],
+    },
+    {
+        "source": "美国环境物件与机枪堡-02.webp",
+        "items": ["us-m2-nest", "us-monterey-cypress", "us-granite-boulder", "us-hedgehog", "us-crate-barrels", "us-wreck-jeep"],
+    },
+    {
+        "source": "城市建筑与街道物件-02.webp",
+        "items": ["city-brick-ruin", "city-warehouse", "city-office", "city-barrier-rubble", "city-street-furniture", "city-wreck-truck"],
+    },
+    {
+        "source": "日本德国美国植被岩石扩展-01.webp",
+        "items": ["jp-black-pine", "jp-dense-bamboo", "de-alpine-spruce", "de-moss-rock", "us-ponderosa-pine", "us-scrub-oak"],
+        "regions": [(0, 276), (280, 464), (478, 684), (700, 926), (930, 1108), (1110, 1360)],
+    },
+]
+
+GROUND_DETAIL_ATLAS = {
+    "source": "战场地面痕迹-01.webp",
+    "items": ["shell-crater", "track-ruts", "casings", "burn-scar", "concrete-debris", "sandbag-debris"],
+    "regions": [(0, 345), (350, 625), (635, 900), (910, 1240), (1250, 1590), (1600, 1920)],
+    "content_bottom": 960,
+}
+
 
 def fix_webp_extensions() -> None:
     for path in SOURCE.iterdir():
@@ -70,10 +113,11 @@ def foreground_boxes(
     image: Image.Image,
     threshold: int = 235,
     minimum_area: int = 3000,
+    kernel_size: int = 5,
 ) -> tuple[list[tuple[int, int, int, int, int, int]], np.ndarray]:
     rgb = np.array(image.convert("RGB"))
     mask = (np.min(rgb, axis=2) < threshold).astype(np.uint8)
-    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((kernel_size, kernel_size), np.uint8))
     count, labels, stats, _ = cv2.connectedComponentsWithStats(mask, 8)
     rows = []
     for index in range(1, count):
@@ -158,6 +202,41 @@ def crop_region_alpha(image: Image.Image, left: int, right: int, padding: int = 
     return alpha.crop(box)
 
 
+def crop_atlas_region(
+    image: Image.Image,
+    left: int,
+    right: int,
+    padding: int = 10,
+    content_bottom=None,
+) -> Image.Image:
+    bottom = min(image.height, content_bottom or image.height)
+    region = image.crop((left, 0, right, bottom)).convert("RGB")
+    rgba = alpha_from_white(region)
+    boxes, labels = foreground_boxes(region, threshold=235, minimum_area=240, kernel_size=3)
+    center_boxes = [
+        row for row in boxes
+        if region.width * 0.06 <= row[1] + row[3] / 2 <= region.width * 0.94
+    ]
+    if center_boxes:
+        largest = max(row[0] for row in center_boxes)
+        keep_ids = [row[5] for row in center_boxes if row[0] >= max(240, largest * 0.018)]
+        keep_mask = np.isin(labels, keep_ids).astype(np.uint8) * 255
+        alpha = np.array(rgba)
+        alpha[:, :, 3] = np.minimum(alpha[:, :, 3], keep_mask)
+        rgba = Image.fromarray(alpha, "RGBA")
+    mask = np.array(rgba)[:, :, 3] > 8
+    ys, xs = np.where(mask)
+    if not len(xs):
+        raise RuntimeError(f"empty atlas region x={left}:{right}")
+    box = (
+        max(0, int(xs.min()) - padding),
+        max(0, int(ys.min()) - padding),
+        min(rgba.width, int(xs.max()) + 1 + padding),
+        min(rgba.height, int(ys.max()) + 1 + padding),
+    )
+    return rgba.crop(box)
+
+
 def process_covers(manifest: list[dict]) -> None:
     cover_source = SOURCE / "战场掩体四类图集.webp"
     cover_image = Image.open(cover_source).convert("RGB")
@@ -238,6 +317,91 @@ def process_backdrops(manifest: list[dict]) -> None:
         })
 
 
+def crop_box_alpha(image: Image.Image, box: tuple[int, int, int, int]) -> Image.Image:
+    region = image.crop(box)
+    rgba = alpha_from_white(region, threshold=244)
+    alpha = np.array(rgba)[:, :, 3]
+    ys, xs = np.where(alpha > 8)
+    if not len(xs):
+        raise RuntimeError(f"empty atlas region {box}")
+    padding = 8
+    crop_box = (
+        max(0, int(xs.min()) - padding),
+        max(0, int(ys.min()) - padding),
+        min(rgba.width, int(xs.max()) + 1 + padding),
+        min(rgba.height, int(ys.max()) + 1 + padding),
+    )
+    return rgba.crop(crop_box)
+
+
+def process_asset_atlas(atlas: dict, output_dir: str, manifest: list[dict]) -> None:
+    source = SOURCE / atlas["source"]
+    source_image = Image.open(source).convert("RGB")
+    if atlas.get("regions"):
+        crops = [
+            crop_atlas_region(source_image, left, right, content_bottom=atlas.get("content_bottom"))
+            for left, right in atlas["regions"]
+        ]
+        if len(crops) != len(atlas["items"]):
+            raise RuntimeError(f"{atlas['source']}: region count mismatch")
+    else:
+        image = alpha_from_white(source_image)
+        boxes, labels = foreground_boxes(source_image, threshold=235, minimum_area=1000, kernel_size=3)
+        boxes = sorted(boxes, key=lambda row: row[2] + row[4] / 2)
+        centers = [row[2] + row[4] / 2 for row in boxes]
+        split_index = 0
+        max_gap = 0
+        for index in range(1, len(centers)):
+            gap = centers[index] - centers[index - 1]
+            if gap > max_gap:
+                max_gap = gap
+                split_index = index
+        if max_gap > source_image.height * 0.22:
+            ordered = sorted(boxes[:split_index], key=lambda row: row[1]) + sorted(boxes[split_index:], key=lambda row: row[1])
+        else:
+            ordered = sorted(boxes, key=lambda row: row[1])
+        if len(ordered) != len(atlas["items"]):
+            raise RuntimeError(f"{atlas['source']}: expected {len(atlas['items'])} components, got {len(ordered)}")
+        crops = []
+        for row in ordered:
+            area, x, y, width, height, component_id = row
+            component = (labels == component_id).astype(np.uint8) * 255
+            component = cv2.dilate(component, np.ones((3, 3), np.uint8), iterations=1)
+            crops.append(crop_component(image, (x, y, width, height), component, padding=12))
+    for asset_id, crop in zip(atlas["items"], crops):
+        crop = resize_max(crop, 900)
+        output = PUBLIC / output_dir / f"{asset_id}.webp"
+        save_webp(crop, output, quality=90)
+        manifest.append({
+            "path": str(output.relative_to(ROOT / "public")),
+            "width": crop.width,
+            "height": crop.height,
+            "bytes": output.stat().st_size,
+            "sha256": sha256(output),
+            "source": str(source.relative_to(ROOT)),
+        })
+
+
+def process_campaign_assets(manifest: list[dict]) -> None:
+    for filename, asset_id in CAMPAIGN_BACKDROPS:
+        source = SOURCE / filename
+        image = Image.open(source).convert("RGB")
+        output = PUBLIC / "scenes" / f"{asset_id}.webp"
+        save_webp(image, output, quality=82)
+        manifest.append({
+            "path": str(output.relative_to(ROOT / "public")),
+            "width": image.width,
+            "height": image.height,
+            "bytes": output.stat().st_size,
+            "sha256": sha256(output),
+            "source": str(source.relative_to(ROOT)),
+        })
+
+    for atlas in PROP_ATLASES:
+        process_asset_atlas(atlas, "props", manifest)
+    process_asset_atlas(GROUND_DETAIL_ATLAS, "ground-details", manifest)
+
+
 def process_cockpit(manifest: list[dict]) -> None:
     source = SOURCE / "99A第一人称炮塔内部绿幕.webp"
     image = Image.open(source).convert("RGB")
@@ -273,6 +437,7 @@ def main() -> None:
     process_tanks(manifest)
     process_covers(manifest)
     process_backdrops(manifest)
+    process_campaign_assets(manifest)
     process_cockpit(manifest)
     total = sum(item["bytes"] for item in manifest)
     payload = {

@@ -314,7 +314,8 @@ button {
 }
 
 .mobile-fire,
-.mobile-aim {
+.mobile-aim,
+.mobile-mg {
   position: fixed;
   right: 18px;
   z-index: 1000;
@@ -346,6 +347,21 @@ button {
   color: #edf5ce;
 }
 
+.mobile-mg {
+  right: 202px;
+  bottom: max(112px, env(safe-area-inset-bottom) + 92px);
+  width: 58px;
+  height: 58px;
+  border-color: rgba(232, 181, 105, .7);
+  background: radial-gradient(circle at 42% 35%, #7b6548, #3f3224 72%);
+  color: #ffebbf;
+}
+
+.mobile-mg.active {
+  background: radial-gradient(circle at 42% 35%, #ffd88e, #8c5a2f 72%);
+  color: #241408;
+}
+
 .mobile-aim.active {
   background: radial-gradient(circle at 42% 35%, #d8ed88, #6f8b3f 72%);
   color: #17200f;
@@ -353,7 +369,8 @@ button {
 }
 
 .mobile-fire:active,
-.mobile-aim:active {
+.mobile-aim:active,
+.mobile-mg:active {
   transform: scale(.95);
 }
 
@@ -1531,7 +1548,8 @@ kbd {
 
 @media (pointer: coarse) {
   #mobile-fire:not(.hidden),
-  #mobile-aim:not(.hidden) {
+  #mobile-aim:not(.hidden),
+  #mobile-mg:not(.hidden) {
     display: flex;
   }
 

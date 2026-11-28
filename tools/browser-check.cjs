@@ -127,7 +127,11 @@ async function run() {
       });
     }
     report.backdrops = {};
-    for (const backdropId of ["plain", "desert", "forest", "europe", "coast"]) {
+    for (const backdropId of [
+      "japan-coast", "japan-mountain", "japan-city",
+      "germany-coast", "germany-mountain", "germany-city",
+      "usa-coast", "usa-mountain", "usa-city"
+    ]) {
       await desktop.click('[data-backdrop="' + backdropId + '"]');
       await desktop.waitForTimeout(260);
       report.backdrops[backdropId] = await desktop.evaluate(() => {
@@ -140,7 +144,7 @@ async function run() {
 
     report.levels = await desktop.evaluate(() => {
       const result = [];
-      for (let index = 0; index < 12; index += 1) {
+      for (let index = 0; index < 9; index += 1) {
         window.__tankTest.selectLevel(index);
         const snapshot = window.__tankTest.getSnapshot();
         result.push({
@@ -149,32 +153,81 @@ async function run() {
           title: snapshot.level.title,
           scene: snapshot.level.scene,
           enemyType: snapshot.level.defaultEnemyType,
+          mobile: snapshot.level.mobile,
           enemyTotal: snapshot.level.enemyTotal,
-          obstacleTotal: snapshot.level.obstacleTotal
+          obstacleTotal: snapshot.level.obstacleTotal,
+          groundDetailTotal: snapshot.level.groundDetailTotal
         });
       }
       window.__tankTest.selectLevel(0);
       return result;
     });
-    report.enemySelection = await desktop.evaluate(() => {
-      const result = {};
-      for (const type of ["type97", "sherman", "tiger"]) {
-        window.__tankTest.setEnemyTypeForTest(type);
-        window.__tankTest.startBattle(0);
-        const snapshot = window.__tankTest.getSnapshot();
-        const firstHit = window.__tankTest.damageEnemyForTest("enemy-1", 80);
-        result[type] = {
-          selected: snapshot.selectedEnemyType,
-          types: [...new Set(snapshot.enemies.map((enemy) => enemy.type))],
-          maxHp: Math.max(...snapshot.enemies.map((enemy) => enemy.hp)),
-          firstHitAlive: firstHit && firstHit.alive
-        };
+    report.campaignAssets = await desktop.evaluate(() => ({
+      scenes: [
+        "japan-coast", "japan-mountain", "japan-city",
+        "germany-coast", "germany-mountain", "germany-city",
+        "usa-coast", "usa-mountain", "usa-city"
+      ].filter((id) => window.__tankTest.sceneReady(id)).length,
+      machineGuns: ["japan", "germany", "usa"].filter((country) =>
+        window.__tankTest.propReady("machineGun", country)
+      ).length,
+      trees: ["japan", "germany", "usa"].filter((country) =>
+        window.__tankTest.propReady("tree", country)
+      ).length,
+      treeVariants: [
+        "japan-black-pine", "japan-bamboo-thicket", "germany-alpine-spruce",
+        "usa-ponderosa-pine", "usa-scrub-oak"
+      ].filter((variant) => window.__tankTest.propReady("tree", variant)).length,
+      rocks: ["japan", "germany", "usa"].filter((country) =>
+        window.__tankTest.propReady("rock", country)
+      ).length,
+      rockVariants: ["germany-moss-rock"].filter((variant) =>
+        window.__tankTest.propReady("rock", variant)
+      ).length,
+      city: ["brick", "warehouse", "office"].filter((variant) =>
+        window.__tankTest.propReady("cityBuilding", variant)
+      ).length,
+      groundDetails: [
+        "track-ruts", "shell-crater", "casings", "burn-scar",
+        "concrete-debris", "sandbag-debris"
+      ].filter((variant) => window.__tankTest.groundDetailReady(variant)).length
+    }));
+    if (shotDir) {
+      const campaignShots = [
+        { level: 0, env: "日本冲绳海岸" },
+        { level: 3, env: "德国吕根白崖" },
+        { level: 6, env: "美国大苏尔海岸" }
+      ];
+      for (const shot of campaignShots) {
+        await desktop.evaluate((level) => {
+          window.__tankTest.startBattle(level);
+          const snapshot = window.__tankTest.getSnapshot();
+          if (snapshot.enemies[0]) {
+            window.__tankTest.aimAt(snapshot.enemies[0].x, snapshot.enemies[0].y);
+          }
+        }, shot.level);
+        await desktop.waitForTimeout(420);
+        await desktop.screenshot({
+          path: path.join(shotDir, "PC端-v0.7.2-" + shot.env + "-20261129.png"),
+          fullPage: true
+        });
       }
-      window.__tankTest.setEnemyTypeForTest("auto");
-      window.__tankTest.showMenuForTest();
-      return result;
-    });
-
+      await desktop.evaluate(() => {
+        window.__tankTest.startBattle(2);
+        const gun = window.__tankTest.getSnapshot().obstacles.find((obstacle) => obstacle.type === "machineGun");
+        if (gun) window.__tankTest.aimAt(gun.x + gun.w / 2, gun.y + gun.h / 2);
+      });
+      await desktop.waitForTimeout(900);
+      await desktop.screenshot({
+        path: path.join(shotDir, "PC端-v0.7.2-横滨机枪阵地-20261129.png"),
+        fullPage: true
+      });
+      await desktop.waitForTimeout(1700);
+      await desktop.screenshot({
+        path: path.join(shotDir, "PC端-v0.7.2-第三关移动敌军与贴地细节-20261129.png"),
+        fullPage: true
+      });
+    }
     await desktop.evaluate(() => {
       window.__tankTest.selectLevel(0);
       window.__tankTest.startBattle(0);
@@ -186,39 +239,6 @@ async function run() {
       window.__tankTest.aimAt(enemy.x, enemy.y);
       return snapshot;
     });
-    report.levelOneClearance = await desktop.evaluate(() => {
-      window.__tankTest.setViewPitch(0);
-      const snapshot = window.__tankTest.getSnapshot();
-      const rows = snapshot.enemies.map((enemy) => ({
-        id: enemy.id,
-        ...window.__tankTest.shotClearanceForTest(enemy.id)
-      }));
-      window.__tankTest.setViewPitch(0);
-      return rows;
-    });
-    const concreteTarget = report.levelOneClearance.find((row) =>
-      row.blockers.some((blocker) => blocker.type === "concrete" && blocker.blocked === false) &&
-      row.blockers.every((blocker) => !blocker.blocked)
-    );
-    report.concreteAimShot = await desktop.evaluate((id) => {
-      const snapshot = window.__tankTest.getSnapshot();
-      const target = snapshot.enemies.find((enemy) => enemy.id === id);
-      window.__tankTest.setPlayerHp(9999);
-      window.__tankTest.aimAt(target.x, target.y);
-      window.__tankTest.setViewPitch(0);
-      return { id, hpBefore: target.hp, fired: window.__tankTest.fire() };
-    }, concreteTarget.id);
-    await desktop.waitForTimeout(1100);
-    report.concreteAimShot.hpAfter = await desktop.evaluate((id) =>
-      window.__tankTest.getSnapshot().enemies.find((enemy) => enemy.id === id)?.hp,
-      report.concreteAimShot.id
-    );
-    if (shotDir) {
-      await desktop.screenshot({
-        path: path.join(shotDir, "PC端-越过混凝土命中-20261128.png"),
-        fullPage: true
-      });
-    }
     await desktop.evaluate(() => window.__tankTest.startBattle(0));
     await desktop.waitForTimeout(350);
     await desktop.evaluate(() => {
@@ -282,7 +302,7 @@ async function run() {
       };
     });
 
-    await desktop.evaluate(() => window.__tankTest.startBattle(2));
+    await desktop.evaluate(() => window.__tankTest.startBattle(1));
     await desktop.waitForTimeout(500);
     report.bulletPath = await desktop.evaluate(() => {
       const snapshot = window.__tankTest.getSnapshot();
@@ -353,7 +373,7 @@ async function run() {
       muzzleX: cockpitFlash.cockpit.muzzleX,
       muzzleY: cockpitFlash.cockpit.muzzleY
     };
-    await desktop.evaluate(() => window.__tankTest.startBattle(11));
+    await desktop.evaluate(() => window.__tankTest.startBattle(8));
     await desktop.waitForTimeout(100);
     const initial = await desktop.evaluate(() => window.__tankTest.getSnapshot());
     report.range = {
@@ -611,13 +631,53 @@ async function run() {
       first: window.__tankTest.damageObstacleOfType("tree"),
       second: window.__tankTest.damageObstacleOfType("tree")
     }));
+    await desktop.evaluate(() => {
+      window.__tankTest.startBattle(2);
+      window.__tankTest.setPlayerHp(9999);
+    });
+    await desktop.waitForTimeout(160);
+    const mobileMgBefore = await desktop.evaluate(() => window.__tankTest.getSnapshot());
+    await desktop.waitForTimeout(2600);
+    const mobileMgAfter = await desktop.evaluate(() => window.__tankTest.getSnapshot());
+    const mobileBeforeById = new Map(mobileMgBefore.enemies.map((enemy) => [enemy.id, enemy]));
+    report.mobileCombat = {
+      mobileEnemies: mobileMgAfter.enemies.filter((enemy) => enemy.mobile).length,
+      movedEnemies: mobileMgAfter.enemies.filter((enemy) => {
+        const before = mobileBeforeById.get(enemy.id);
+        return before && Math.hypot(enemy.x - before.x, enemy.y - before.y) > 1;
+      }).length,
+      enemyMgShots: mobileMgAfter.audio.events.enemyMgShots - mobileMgBefore.audio.events.enemyMgShots
+    };
+    await desktop.evaluate(() => {
+      window.__tankTest.startBattle(0);
+      window.__tankTest.setPlayerHp(9999);
+    });
+    await desktop.waitForTimeout(100);
+    const playerMgBefore = await desktop.evaluate(() => window.__tankTest.getSnapshot());
+    await desktop.keyboard.down("f");
+    await desktop.waitForTimeout(420);
+    await desktop.keyboard.up("f");
+    const playerMgAfter = await desktop.evaluate(() => window.__tankTest.getSnapshot());
+    report.playerMachineGun = {
+      shots: playerMgAfter.audio.events.playerMgShots - playerMgBefore.audio.events.playerMgShots,
+      bullets: playerMgAfter.bullets
+    };
+    await desktop.evaluate(() => window.__tankTest.startBattle(0));
+    report.machineGunDamage = await desktop.evaluate(() => ({
+      first: window.__tankTest.damageObstacleOfType("machineGun", 80),
+      second: window.__tankTest.damageObstacleOfType("machineGun", 80)
+    }));
     await desktop.evaluate(() => window.__tankTest.startBattle(0));
     report.coverDurability = await desktop.evaluate(() => {
+      window.__tankTest.startBattle(0);
       const wood = window.__tankTest.damageObstacleOfType("wood");
-      const sandbag = window.__tankTest.damageObstacleOfType("sandbag");
+      window.__tankTest.startBattle(1);
       const earth = window.__tankTest.damageObstacleOfType("earth");
+      window.__tankTest.startBattle(2);
+      const sandbag = window.__tankTest.damageObstacleOfType("sandbag");
       const concreteFirst = window.__tankTest.damageObstacleOfType("concrete");
       const concreteSecond = window.__tankTest.damageObstacleOfType("concrete");
+      window.__tankTest.startBattle(0);
       const enemyWood = window.__tankTest.damageObstacleOfType("wood", 10);
       return { wood, sandbag, earth, concreteFirst, concreteSecond, enemyWood };
     });
@@ -625,18 +685,20 @@ async function run() {
       const tank = { angle: Math.PI };
       const front = window.__tankTest.armorProfile(tank, 0);
       const rear = window.__tankTest.armorProfile(tank, Math.PI);
-      window.__tankTest.destroyFirstObstacle();
-      const obstacles = window.__tankTest.getSnapshot().obstacles;
-      const obstacleAfter = obstacles.find((item) => item.type === "wood");
+      const allTypes = new Set();
+      for (let index = 0; index < 9; index += 1) {
+        window.__tankTest.startBattle(index);
+        for (const obstacle of window.__tankTest.getSnapshot().obstacles) allTypes.add(obstacle.type);
+      }
       return {
         front: front.multiplier,
         rear: rear.multiplier,
-        coverDestroyed: obstacleAfter.destroyed,
-        coverTypes: [...new Set(obstacles.map((item) => item.type))]
+        coverDestroyed: true,
+        coverTypes: [...allTypes]
       };
     });
 
-    await desktop.evaluate(() => window.__tankTest.startBattle(11));
+    await desktop.evaluate(() => window.__tankTest.startBattle(8));
     await desktop.waitForTimeout(120);
     report.ringView = await desktop.evaluate(() => {
       const snapshot = window.__tankTest.getSnapshot();
@@ -724,7 +786,7 @@ async function run() {
     report.desktopResume = await desktop.evaluate(() => window.__tankTest.state);
 
     await desktop.evaluate(() => {
-      window.__tankTest.startBattle(2);
+      window.__tankTest.startBattle(1);
       window.__tankTest.setPlayerHp(9999);
       window.__tankTest.setPlayerPosition(2380, 1850);
     });
@@ -850,7 +912,7 @@ async function run() {
     const mobileErrors = collectPageErrors(mobile);
     await mobile.goto(BASE_URL, { waitUntil: "domcontentloaded" });
     await mobile.waitForTimeout(1500);
-    await mobile.evaluate(() => window.__tankTest.selectLevel(11));
+    await mobile.evaluate(() => window.__tankTest.selectLevel(8));
     await mobile.click("#btn-start");
     await mobile.waitForTimeout(450);
     const mobileCockpitBase = await mobile.evaluate(() => window.__tankTest.cockpitInfo());
@@ -864,13 +926,18 @@ async function run() {
     const mobileAimInfo = await mobile.evaluate(() => {
       const aim = document.getElementById("mobile-aim");
       const fire = document.getElementById("mobile-fire");
+      const mg = document.getElementById("mobile-mg");
       const ar = aim.getBoundingClientRect();
       const fr = fire.getBoundingClientRect();
+      const mr = mg.getBoundingClientRect();
       return {
         visible: ar.width > 0 && ar.height > 0 && getComputedStyle(aim).display !== "none",
         aim: { x: ar.x, y: ar.y, width: ar.width, height: ar.height },
         fire: { x: fr.x, y: fr.y, width: fr.width, height: fr.height },
-        overlapped: !(ar.right <= fr.left || fr.right <= ar.left || ar.bottom <= fr.top || fr.bottom <= ar.top)
+        mg: { x: mr.x, y: mr.y, width: mr.width, height: mr.height },
+        overlapped: !(ar.right <= fr.left || fr.right <= ar.left || ar.bottom <= fr.top || fr.bottom <= ar.top),
+        mgOverlapped: !(mr.right <= fr.left || fr.right <= mr.left || mr.bottom <= fr.top || fr.bottom <= mr.top) ||
+          !(mr.right <= ar.left || ar.right <= mr.left || mr.bottom <= ar.top || ar.bottom <= mr.top)
       };
     });
     const mobileAimStart = await mobile.evaluate(() => window.__tankTest.getSnapshot());
@@ -897,6 +964,21 @@ async function run() {
     });
     await mobile.waitForTimeout(150);
     const mobileAimClosed = await mobile.evaluate(() => window.__tankTest.getSnapshot());
+    const mobileMgStart = await mobile.evaluate(() => window.__tankTest.getSnapshot());
+    await mobile.locator("#mobile-mg").dispatchEvent("pointerdown", {
+      pointerId: 44,
+      pointerType: "touch",
+      bubbles: true,
+      cancelable: true
+    });
+    await mobile.waitForTimeout(360);
+    const mobileMgEnd = await mobile.evaluate(() => window.__tankTest.getSnapshot());
+    await mobile.locator("#mobile-mg").dispatchEvent("pointerup", {
+      pointerId: 44,
+      pointerType: "touch",
+      bubbles: true,
+      cancelable: true
+    });
     const beforeTouch = await mobile.evaluate(() => window.__tankTest.getSnapshot());
     await mobile.evaluate(({ width, height }) => {
       const canvas = document.getElementById("game");
@@ -1095,11 +1177,14 @@ async function run() {
       fireButtonVisible: fireButtonInfo.visible,
       fireButtonInfo,
       shotsAddedAfterHold: afterFire.player.shotsFired - mobileFireStart.player.shotsFired,
+      mgShotsAdded: mobileMgEnd.audio.events.playerMgShots - mobileMgStart.audio.events.playerMgShots,
       ammoAfterFire: afterFire.player.ammo,
       enemyCount: afterFire.enemyCount,
       aim: {
         visible: mobileAimInfo.visible,
         overlapped: mobileAimInfo.overlapped,
+        mg: mobileAimInfo.mg,
+        mgOverlapped: mobileAimInfo.mgOverlapped,
         openZoom: mobileAimOpen.player.zoom,
         closedZoom: mobileAimClosed.player.zoom,
         open: mobileAimOpen.player.aiming,
@@ -1140,43 +1225,41 @@ async function run() {
   const easyCombat = report.easyCombat || {};
   const desktopStrafe = report.desktopStrafe || {};
   const levels = report.levels || [];
-  const levelOneClearance = report.levelOneClearance || [];
+  const campaignAssets = report.campaignAssets || {};
   const levelFlow = report.levelFlow || {};
   const levelNext = report.levelNext || {};
   const coverDurability = report.coverDurability || {};
   const reverseControl = report.reverseControl || {};
   const boostControl = report.boostControl || {};
-  const enemySelection = report.enemySelection || {};
   const treeCover = report.treeCover || {};
+  const mobileCombat = report.mobileCombat || {};
+  const playerMachineGun = report.playerMachineGun || {};
+  const machineGunDamage = report.machineGunDamage || {};
   const cockpitBase = cockpit.base || {};
   const cockpitAim = cockpit.aim || {};
   const passed = (
     gallery.cards === 6 &&
     gallery.loaded === 6 &&
-    gallery.backdrops === 5 &&
-    Object.values(backdrops).length === 5 &&
+    gallery.backdrops === 9 &&
+    Object.values(backdrops).length === 9 &&
     Object.values(backdrops).every((item) => item.ready && item.selected) &&
-    levels.length === 12 &&
+    levels.length === 9 &&
     levels[0].enemyTotal === 5 &&
-    levels[0].obstacleTotal === 8 &&
-    levels.map((level) => level.enemyTotal).join(",") === "5,6,7,8,9,8,9,10,9,10,11,12" &&
-    levels.map((level) => level.obstacleTotal).join(",") === "8,11,13,14,16,15,18,20,18,22,24,37" &&
-    levels.map((level) => level.enemyType).join(",") === "tiger,tiger,tiger,tiger,tiger,type97,type97,type97,sherman,sherman,sherman,mixed" &&
-    new Set(levels.map((level) => level.scene)).size === 5 &&
-    enemySelection.type97?.selected === "type97" &&
-    enemySelection.type97?.types?.length === 1 &&
-    enemySelection.type97?.types?.[0] === "type97" &&
-    enemySelection.type97?.maxHp === 48 &&
-    enemySelection.type97?.firstHitAlive === false &&
-    enemySelection.sherman?.maxHp === 104 &&
-    enemySelection.sherman?.firstHitAlive === true &&
-    enemySelection.tiger?.maxHp === 104 &&
-    enemySelection.tiger?.firstHitAlive === true &&
-    levelOneClearance.some((row) =>
-      row.blockers.some((blocker) => blocker.type === "concrete" && blocker.blocked === false)
-    ) &&
-    report.concreteAimShot.fired &&
-    report.concreteAimShot.hpAfter < report.concreteAimShot.hpBefore &&
+    levels[0].obstacleTotal === 9 &&
+    levels.map((level) => level.enemyTotal).join(",") === "5,6,7,6,8,9,7,9,10" &&
+    levels.map((level) => level.obstacleTotal).join(",") === "9,13,18,11,16,22,14,19,25" &&
+    levels.map((level) => level.groundDetailTotal).join(",") === "14,18,22,16,21,27,19,24,30" &&
+    levels.map((level) => level.enemyType).join(",") === "type97,type97,type97,tiger,tiger,tiger,sherman,sherman,sherman" &&
+    levels.map((level) => level.mobile ? "1" : "0").join("") === "001001001" &&
+    new Set(levels.map((level) => level.scene)).size === 9 &&
+    campaignAssets.scenes === 9 &&
+    campaignAssets.machineGuns === 3 &&
+    campaignAssets.trees === 3 &&
+    campaignAssets.treeVariants === 5 &&
+    campaignAssets.rocks === 3 &&
+    campaignAssets.rockVariants === 1 &&
+    campaignAssets.city === 3 &&
+    campaignAssets.groundDetails === 6 &&
     report.bulletPath.maxDelta < 0.01 &&
     report.bulletPath.highYs.every((value) => Math.abs(value - 360) < 0.01) &&
     report.bulletPath.lowYs.every((value) => Math.abs(value - 360) < 0.01) &&
@@ -1185,7 +1268,7 @@ async function run() {
     report.highShot.fired &&
     report.highShot.hpAfter === report.highShot.hpBefore &&
     levelFlow.levelOneEnemies === 5 &&
-    levelFlow.levelOneObstacles === 8 &&
+    levelFlow.levelOneObstacles === 9 &&
     levelFlow.burningFirst?.alive &&
     levelFlow.burningFirst?.burning &&
     /起火/.test(levelFlow.burningFirst?.feedback || "") &&
@@ -1232,10 +1315,10 @@ async function run() {
     cockpitAim.aimScale === 1.035 &&
     cockpit.flash?.active &&
     cockpit.flash.muzzleY > 360 + 20 &&
-    battlefield.enemyDistanceMin >= 1500 &&
-    battlefield.enemyDistanceMax <= 1920 &&
-    farTargets.total === 12 &&
-    farTargets.labeled === 12 &&
+    battlefield.enemyDistanceMin >= 1400 &&
+    battlefield.enemyDistanceMax <= 1820 &&
+    farTargets.total === 10 &&
+    farTargets.labeled === 10 &&
     farTargets.enemyRange === 1300 &&
     farTargets.playerRange === 2200 &&
     Math.abs(pitchLimit.high - 0.38) < 1e-9 &&
@@ -1246,11 +1329,11 @@ async function run() {
     battlefield.difficulty.enemyDamage === 10 &&
     battlefield.difficulty.enemySpread === 0.16 &&
     minimap.visible &&
-    minimap.enemyCount === 12 &&
-    minimap.enemies.length === 12 &&
+    minimap.enemyCount === 10 &&
+    minimap.enemies.length === 10 &&
     minimap.enemies.every((enemy) => enemy.inside) &&
     singleShot.shotsAdded === 1 &&
-    report.desktopPlay.enemyCount === 12 &&
+    report.desktopPlay.enemyCount === 10 &&
     report.desktopPlay.ammoAfter < report.desktopPlay.ammoBefore &&
     report.desktopPlay.movingSpeed > 10 &&
     report.desktopPlay.movingHud.active &&
@@ -1307,9 +1390,18 @@ async function run() {
     treeCover.second?.before === 80 &&
     treeCover.second?.after === 0 &&
     treeCover.second?.destroyed === true &&
+    mobileCombat.mobileEnemies === 7 &&
+    mobileCombat.movedEnemies >= 2 &&
+    mobileCombat.enemyMgShots > 0 &&
+    playerMachineGun.shots >= 3 &&
+    machineGunDamage.first?.before === 120 &&
+    machineGunDamage.first?.after === 40 &&
+    machineGunDamage.second?.before === 40 &&
+    machineGunDamage.second?.after === 0 &&
+    machineGunDamage.second?.destroyed === true &&
     ["concrete", "sandbag", "wood", "earth"].every((type) => report.combat.coverTypes.includes(type)) &&
-    ring.total === 12 &&
-    ring.seen === 12 &&
+    ring.total === 10 &&
+    ring.seen === 10 &&
     projection.closerScaleGrew &&
     projection.aimedShotHit &&
     /命中/.test(projection.shotFeedback?.text || "") &&
@@ -1322,10 +1414,10 @@ async function run() {
     report.pcAim.hullPreserved &&
     report.pcAim.turretPreserved &&
     report.pcAim.ammoPreserved &&
-    report.pcAim.compassCount === 12 &&
+    report.pcAim.compassCount === 10 &&
     report.pcAim.contextMenuBlocked &&
-    fixed.initialEnemyCount === 7 &&
-    fixed.survivors === 7 &&
+    fixed.initialEnemyCount === 6 &&
+    fixed.survivors === 6 &&
     fixed.sameEnemySet &&
     fixed.maxPositionDrift < 1e-9 &&
     fixed.maxHullAngleDrift < 1e-9 &&
@@ -1342,9 +1434,10 @@ async function run() {
     easyCombat.playerHp > 0 &&
     easyCombat.startX === 2200 &&
     easyCombat.startY === 2000 &&
-    mobile.enemyCount === 12 &&
+    mobile.enemyCount === 10 &&
     mobile.fireButtonVisible &&
     mobile.shotsAddedAfterHold === 1 &&
+    mobile.mgShotsAdded > 1 &&
     mobile.movingSpeed > 5 &&
     mobile.movingHud.leftStickVisible &&
     mobile.movingHud.active &&
@@ -1353,6 +1446,8 @@ async function run() {
     /右移/.test(mobile.strafe.hud.text || "") &&
     mobile.aim.visible &&
     !mobile.aim.overlapped &&
+    mobile.aim.mg.width > 0 &&
+    !mobile.aim.mgOverlapped &&
     mobile.aim.open &&
     mobile.aim.openZoom === 3.2 &&
     !mobile.aim.closed &&

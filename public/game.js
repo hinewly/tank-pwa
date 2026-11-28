@@ -9,7 +9,7 @@
   const LEVELS = D.LEVELS;
   const VIEW_W = 1280;
   const VIEW_H = 720;
-  const APP_VERSION = "v0.6.1";
+  const APP_VERSION = "v0.7.2";
   const FOV = 1.72;
   const HALF_FOV = FOV / 2;
   const BASE_FOCAL = (VIEW_W / 2) / Math.tan(HALF_FOV);
@@ -37,6 +37,11 @@
     sandbag: 0.82,
     earth: 0.84,
     tree: 0.86,
+    rock: 0.9,
+    beachObstacle: 0.8,
+    cityBuilding: 0.9,
+    cityProp: 0.85,
+    machineGun: 0.82,
     wreck: 0.76
   };
   const OBSTACLE_HEIGHT_FACTOR = {
@@ -45,7 +50,20 @@
     sandbag: 0.88,
     earth: 0.82,
     tree: 1,
+    rock: 0.9,
+    beachObstacle: 0.72,
+    cityBuilding: 0.9,
+    cityProp: 0.82,
+    machineGun: 0.92,
     wreck: 0.92
+  };
+  const GROUND_DETAIL_SCALE = {
+    "track-ruts": 0.52,
+    "shell-crater": 0.58,
+    casings: 0.24,
+    "burn-scar": 0.5,
+    "concrete-debris": 0.38,
+    "sandbag-debris": 0.32
   };
 
   let canvas = null;
@@ -55,6 +73,7 @@
   let enemies = [];
   let bullets = [];
   let obstacles = [];
+  let groundDetails = [];
   let particles = [];
   let floats = [];
   let rings = [];
@@ -95,6 +114,8 @@
   let lastPointerX = 0;
   let lastPointerY = 0;
   let mobileStrafe = 0;
+  let mobileMgHeld = false;
+  let playerMgCooldown = 0;
   const keys = new Set();
   const touches = {
     left: { id: null, baseX: 0, baseY: 0, x: 0, y: 0, dx: 0, dy: 0, mag: 0 },
@@ -228,6 +249,8 @@
     const events = {
       playerShots: 0,
       enemyShots: 0,
+      playerMgShots: 0,
+      enemyMgShots: 0,
       nearMisses: 0,
       ricochets: 0,
       hits: 0,
@@ -484,6 +507,15 @@
           tone(isPlayer ? 72 : 64, 28, 0.42, "triangle", (isPlayer ? 0.12 : 0.08) * attenuation);
         }
       },
+      machineGun: (isPlayer, distance = 0, pan = 0) => {
+        const ac = get();
+        if (!ac || muted) return;
+        if (isPlayer) events.playerMgShots += 1;
+        else events.enemyMgShots += 1;
+        const attenuation = isPlayer ? 1 : clamp(1 - distance / 1500, 0.28, 1);
+        noise(0.045, (isPlayer ? 0.12 : 0.08) * attenuation, isPlayer ? 4300 : 2200, pan);
+        tone(isPlayer ? 165 : 120, 72, 0.055, "square", (isPlayer ? 0.045 : 0.03) * attenuation);
+      },
       whoosh: () => {
         const ac = get();
         if (!ac || muted) return;
@@ -651,6 +683,8 @@
     type,
     isPlayer: false,
     fixed: true,
+    mobile: false,
+    mobileOffset: 0,
     id: "enemy-" + nextEnemyId++,
     slot,
     x: spawn.x,
@@ -679,11 +713,12 @@
       clearTimeout(battleFinishTimer);
       battleFinishTimer = 0;
     }
+    selectedEnemyType = "auto";
     const level = currentLevel();
     selectedBackdrop = currentScene().backdrop;
     obstacles = D.cloneObstacles(levelIndex).filter((obstacle) => obstacle.type !== "wreck").map((obstacle, index) => {
       const meta = D.OBSTACLE_TYPES[obstacle.type];
-      return {
+      const entity = {
         ...obstacle,
         id: index,
         meta,
@@ -693,7 +728,15 @@
         blocks: true,
         hitFlash: 0
       };
+      if (obstacle.type === "machineGun") {
+        entity.fireCooldown = 1.2 + (index % 5) * 0.45;
+        entity.burstLeft = 0;
+        entity.burstTimer = 0;
+        entity.muzzleFlash = 0;
+      }
+      return entity;
     });
+    groundDetails = D.cloneGroundDetails ? D.cloneGroundDetails(levelIndex) : [];
     enemies = [];
     bullets = [];
     particles = [];
@@ -717,12 +760,17 @@
     hullRoll = 0;
     hullTurnSignal = 0;
     mobileStrafe = 0;
+    mobileMgHeld = false;
+    playerMgCooldown = 0;
     battleEndedAt = 0;
     battleStartedAt = performance.now();
     player = makePlayer(WORLD.playerSpawn);
     const spawns = D.cloneSpawns(levelIndex);
     for (let i = 0; i < level.enemyTotal; i += 1) {
       const enemy = makeEnemy(spawns[i], i, enemyTypeForSlot(level, i));
+      enemy.mobile = !!level.mobile;
+      enemy.fixed = !enemy.mobile;
+      enemy.mobileOffset = ((i % 5) - 2) * 0.18;
       enemy.turretAngle = enemy.angle;
       enemy.targetAim = enemy.angle;
       enemies.push(enemy);
@@ -897,7 +945,7 @@
       if (bullet.isPlayer) showShotFeedback((meta ? meta.label : "硬掩体") + "挡住炮弹", "#ffd178");
       return;
     }
-    obstacle.hp -= bullet.damage;
+    obstacle.hp = Math.max(0, obstacle.hp - bullet.damage);
     obstacle.hitFlash = 1;
     addImpactExplosion(bullet.x, bullet.y);
     addFloat(bullet.x, bullet.y, "-" + Math.round(bullet.damage), "#f0cc81", 16);
@@ -1000,6 +1048,7 @@
   // ---------- 更新 ----------
   const updatePlayer = (dt) => {
     if (!player || !player.alive) return;
+    playerMgCooldown = Math.max(0, playerMgCooldown - dt);
     let throttle = 0;
     let steer = 0;
     let strafe = 0;
@@ -1058,6 +1107,7 @@
     hullBobY = Math.sin(hullBobPhase * 3.15) * 1.2 * motionStrength;
     hullRoll = Math.sin(hullBobPhase * 1.45) * 0.0032 * motionStrength + steer * 0.0028 * motionStrength;
     updateWeaponTimers(player, dt);
+    if (keys.has("f") || mobileMgHeld) firePlayerMachineGun();
   };
 
   const updateEnemy = (enemy, dt) => {
@@ -1067,9 +1117,81 @@
     enemy.turretAngle = rotateToward(enemy.turretAngle, enemy.targetAim, enemy.type.turretTurnRate * dt);
     updateWeaponTimers(enemy, dt);
     const dist = distanceBetween(enemy, player);
+    if (enemy.mobile) {
+      const orbitAngle = targetAngle + enemy.mobileOffset + Math.sin(performance.now() / 3600 + enemy.slot) * 0.18;
+      const orbitRadius = 430 + (enemy.slot % 4) * 55;
+      const targetX = player.x + Math.cos(orbitAngle) * orbitRadius;
+      const targetY = player.y + Math.sin(orbitAngle) * orbitRadius;
+      const desiredHull = Math.atan2(targetY - enemy.y, targetX - enemy.x);
+      enemy.angle = rotateToward(enemy.angle, desiredHull, enemy.type.turretTurnRate * 0.48 * dt);
+      const speed = (enemy.reload > 0 ? 17 : 29) * (dist < 260 ? -0.7 : 1);
+      const stepX = Math.cos(desiredHull) * speed * dt;
+      const stepY = Math.sin(desiredHull) * speed * dt;
+      if (tankAtPositionFree(enemy, enemy.x + stepX, enemy.y + stepY)) {
+        enemy.x += stepX;
+        enemy.y += stepY;
+      } else {
+        const sidestep = enemy.slot % 2 === 0 ? Math.PI / 2 : -Math.PI / 2;
+        const sideX = Math.cos(desiredHull + sidestep) * Math.abs(speed) * dt;
+        const sideY = Math.sin(desiredHull + sidestep) * Math.abs(speed) * dt;
+        if (tankAtPositionFree(enemy, enemy.x + sideX, enemy.y + sideY)) {
+          enemy.x += sideX;
+          enemy.y += sideY;
+        }
+      }
+    }
     // 命中由真实弹道与掩体碰撞决定，不额外做“是否看得见玩家”的开火筛选。
     if (dist <= B.enemyRange && Math.abs(angleDelta(enemy.turretAngle, targetAngle)) < 0.055) {
       tryFire(enemy);
+    }
+  };
+
+  const updateMachineGunPosts = (dt) => {
+    if (!player || !player.alive) return;
+    for (const gun of obstacles) {
+      if (gun.type !== "machineGun" || gun.destroyed) continue;
+      gun.muzzleFlash = Math.max(0, gun.muzzleFlash - dt * 9);
+      const x = gun.x + gun.w / 2;
+      const y = gun.y + gun.h / 2;
+      const distance = Math.hypot(player.x - x, player.y - y);
+      const aim = Math.atan2(player.y - y, player.x - x);
+      if (gun.burstLeft > 0) {
+        gun.burstTimer -= dt;
+        if (gun.burstTimer <= 0) {
+          const spread = (Math.random() - 0.5) * 0.075;
+          const shotAngle = aim + spread;
+          bullets.push({
+            x,
+            y,
+            px: x,
+            py: y,
+            z: 27,
+            pz: 27,
+            vz: 0,
+            vx: Math.cos(shotAngle) * 1120,
+            vy: Math.sin(shotAngle) * 1120,
+            owner: { isPlayer: false },
+            isPlayer: false,
+            isMachineGun: true,
+            damage: 2,
+            alive: true,
+            life: 0.86,
+            rangeLeft: 920,
+            nearMissPlayed: false
+          });
+          gun.burstLeft -= 1;
+          gun.burstTimer = 0.105;
+          gun.muzzleFlash = 1;
+          AudioFx.machineGun(false, distance, clamp(Math.sin(angleDelta(player.turretAngle, aim)), -1, 1));
+        }
+      } else {
+        gun.fireCooldown -= dt;
+        if (gun.fireCooldown <= 0 && distance < 920) {
+          gun.burstLeft = 4 + gun.id % 3;
+          gun.burstTimer = 0;
+          gun.fireCooldown = 2.4 + (gun.id % 4) * 0.35;
+        }
+      }
     }
   };
 
@@ -1223,6 +1345,36 @@
     return tryFire(player);
   };
 
+  const firePlayerMachineGun = () => {
+    if (!player || state !== "playing" || locked || playerMgCooldown > 0) return false;
+    const shotAngle = normalizeAngle(player.turretAngle + (player.speed ? (Math.random() - 0.5) * 0.018 : (Math.random() - 0.5) * 0.01));
+    const muzzleDistance = player.type.hullLength * 0.22 + player.type.barrelLength - player.recoil * 0.35;
+    const x = player.x + Math.cos(shotAngle) * muzzleDistance;
+    const y = player.y + Math.sin(shotAngle) * muzzleDistance;
+    bullets.push({
+      x,
+      y,
+      px: x,
+      py: y,
+      z: MUZZLE_HEIGHT,
+      pz: MUZZLE_HEIGHT,
+      vz: Math.tan(player.pitch) * 1120,
+      vx: Math.cos(shotAngle) * 1120,
+      vy: Math.sin(shotAngle) * 1120,
+      owner: player,
+      isPlayer: true,
+      isMachineGun: true,
+      damage: 4,
+      alive: true,
+      life: 0.82,
+      rangeLeft: 900,
+      nearMissPlayed: false
+    });
+    playerMgCooldown = 0.095;
+    AudioFx.machineGun(true);
+    return true;
+  };
+
   // ---------- 输入 ----------
   const updateStick = (stick, event) => {
     const rect = canvas.getBoundingClientRect();
@@ -1342,7 +1494,7 @@
 
     window.addEventListener("keydown", (event) => {
       const key = event.key.toLowerCase();
-      if (["w", "a", "s", "d", "q", "e", "r", " ", "arrowup", "arrowdown", "arrowleft", "arrowright", "escape"].includes(key)) {
+      if (["w", "a", "s", "d", "q", "e", "f", "r", " ", "arrowup", "arrowdown", "arrowleft", "arrowright", "escape"].includes(key)) {
         if (state === "playing" || key === "escape") event.preventDefault();
       }
       AudioFx.unlock();
@@ -1357,6 +1509,7 @@
     window.addEventListener("blur", () => {
       keys.clear();
       mobileStrafe = 0;
+      mobileMgHeld = false;
       mouseDragging = false;
       if (player) player.aiming = false;
       if (state === "playing") pauseGame(true);
@@ -2014,17 +2167,39 @@
     const baseY = projection.groundY + sink;
     const x = projection.x - width / 2;
     const y = baseY - height;
+    const mirrorGun = obstacle.type === "machineGun" && player && player.x < obstacle.x + obstacle.w / 2;
     ctx.save();
     drawCastShadow(projection.x, projection.groundY + 1, spriteWidth, height, 0.8);
     drawContactShadow(projection.x, projection.groundY + 2, spriteWidth, height, 0.92);
     if (sprite) {
-      ctx.drawImage(sprite, projection.x - spriteWidth / 2, y, spriteWidth, height);
+      if (mirrorGun) {
+        ctx.save();
+        ctx.translate(projection.x, baseY);
+        ctx.scale(-1, 1);
+        ctx.drawImage(sprite, -spriteWidth / 2, -height, spriteWidth, height);
+        ctx.restore();
+      } else {
+        ctx.drawImage(sprite, projection.x - spriteWidth / 2, y, spriteWidth, height);
+      }
     } else if (obstacle.type === "concrete") drawConcreteBarrier(obstacle, x, y, width, height, projection.scale);
     else if (obstacle.type === "sandbag") drawSandbagWall(obstacle, x, y, width, height, projection.scale);
     else if (obstacle.type === "wood") drawWoodBarricade(obstacle, x, y, width, height, projection.scale);
     else if (obstacle.type === "earth") drawEarthMound(obstacle, x, y, width, height, projection.scale);
     else if (obstacle.type === "tree") drawTreeCover(obstacle, x, y, width, height, projection.scale);
     else if (obstacle.type === "wreck") drawWreck(obstacle, x, y, width, height, projection.scale);
+    if (obstacle.type === "machineGun" && obstacle.muzzleFlash > 0 && !obstacle.destroyed) {
+      const alpha = clamp(obstacle.muzzleFlash, 0, 1);
+      const mx = projection.x + (mirrorGun ? -1 : 1) * spriteWidth * 0.38;
+      const my = y + height * 0.44;
+      const glow = ctx.createRadialGradient(mx, my, 1, mx, my, Math.max(9, spriteWidth * 0.13));
+      glow.addColorStop(0, "rgba(255,248,196," + alpha + ")");
+      glow.addColorStop(0.35, "rgba(255,170,58," + alpha * 0.84 + ")");
+      glow.addColorStop(1, "rgba(255,86,24,0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(mx, my, Math.max(9, spriteWidth * 0.13), 0, TAU);
+      ctx.fill();
+    }
     const contact = ctx.createLinearGradient(0, baseY - height * 0.2, 0, baseY + 4);
     contact.addColorStop(0, "rgba(33,30,20,0)");
     contact.addColorStop(0.7, "rgba(37,32,20,.18)");
@@ -2377,6 +2552,21 @@
       const p = projectWorld(bullet.x, bullet.y, bullet.z);
       if (!p) continue;
       const previous = projectWorld(bullet.px, bullet.py, bullet.pz);
+      if (bullet.isMachineGun) {
+        if (previous) {
+          ctx.strokeStyle = bullet.isPlayer ? "rgba(255,221,126,.88)" : "rgba(255,116,69,.82)";
+          ctx.lineWidth = clamp(2.2 * p.scale, 1, 2.5);
+          ctx.beginPath();
+          ctx.moveTo(previous.x, previous.y);
+          ctx.lineTo(p.x, p.y);
+          ctx.stroke();
+        }
+        ctx.fillStyle = bullet.isPlayer ? "#fff1b0" : "#ff8d5c";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, clamp(1.8 * p.scale, 1, 2.4), 0, TAU);
+        ctx.fill();
+        continue;
+      }
       const shellLength = clamp(10 * Math.sqrt(p.scale), 7, 20);
       const shellHeight = clamp(shellLength * 0.2, 1.8, 4.2);
       const angle = previous
@@ -2650,7 +2840,11 @@
       const point = minimapPoint(obstacle.x + obstacle.w / 2, obstacle.y + obstacle.h / 2);
       if (!point.inside) continue;
       const size = obstacle.type === "concrete" ? 3 : 2;
-      ctx.fillStyle = obstacle.type === "wreck" ? "rgba(212,116,66,.92)" : "rgba(128,139,116,.5)";
+      ctx.fillStyle = obstacle.type === "machineGun"
+        ? "rgba(239,91,68,.96)"
+        : obstacle.type === "wreck"
+          ? "rgba(212,116,66,.92)"
+          : "rgba(128,139,116,.5)";
       ctx.fillRect(point.x - size / 2, point.y - size / 2, size, size);
     }
 
@@ -2871,26 +3065,31 @@
   const drawGroundMotion = () => {
     if (!player) return;
     const sceneId = currentSceneId();
+    const isCoast = sceneId.endsWith("-coast");
+    const isCity = sceneId.endsWith("-city");
+    const isMountain = sceneId.endsWith("-mountain");
     const horizon = horizonY();
-    const groundTop = sceneId === "coast"
+    const groundTop = isCoast
       ? "rgba(199,174,119,.86)"
-      : sceneId === "desert"
-        ? "rgba(166,137,84,.90)"
-        : sceneId === "forest"
-          ? "rgba(65,83,53,.92)"
+      : isCity
+        ? "rgba(91,94,91,.92)"
+        : isMountain
+          ? "rgba(89,104,69,.92)"
           : "rgba(105,117,67,.88)";
-    const groundBottom = sceneId === "coast"
+    const groundBottom = isCoast
       ? "rgba(83,68,43,.98)"
-      : sceneId === "desert"
-        ? "rgba(91,71,42,.98)"
-        : sceneId === "forest"
-          ? "rgba(29,45,30,.98)"
+      : isCity
+        ? "rgba(48,51,50,.99)"
+        : isMountain
+          ? "rgba(39,52,34,.99)"
           : "rgba(49,63,35,.98)";
-    const tone = sceneId === "coast" || sceneId === "desert"
+    const tone = isCoast
       ? "rgba(222,193,126,.44)"
-      : sceneId === "forest"
-        ? "rgba(127,153,94,.42)"
-        : "rgba(196,190,126,.38)";
+      : isCity
+        ? "rgba(206,211,204,.34)"
+        : isMountain
+          ? "rgba(148,169,108,.4)"
+          : "rgba(196,190,126,.38)";
     ctx.save();
     const ground = ctx.createLinearGradient(0, horizon, 0, VIEW_H);
     ground.addColorStop(0, groundTop.replace(/[\d.]+\)$/, "0.10)"));
@@ -2941,6 +3140,35 @@
     ctx.restore();
   };
 
+  // 地面细节使用独立投影层：只负责把履带痕、弹坑和焦土压进地表，不参与碰撞与伤害。
+  const drawGroundDetails = () => {
+    if (!player || !groundDetails.length) return;
+    const visible = [];
+    for (const detail of groundDetails) {
+      const projection = projectWorld(detail.x + detail.w / 2, detail.y + detail.h / 2, 0);
+      if (!projection || projection.depth < 245 || projection.depth > 860) continue;
+      const sprite = coverImage(detail);
+      if (!sprite) continue;
+      visible.push({ detail, projection, sprite });
+    }
+    visible.sort((a, b) => b.projection.depth - a.projection.depth);
+    for (const item of visible) {
+      const { detail, projection, sprite } = item;
+      const scale = GROUND_DETAIL_SCALE[detail.artVariant] || 0.38;
+      const width = clamp(Math.max(detail.w, detail.h) * projection.scale * scale, 16, 178);
+      const sourceAspect = sprite.naturalHeight / sprite.naturalWidth;
+      const height = clamp(width * sourceAspect * 0.45, 8, width * 0.8);
+      const rotation = (groundHash(detail.x, detail.y, 17) - 0.5) * 0.7;
+      const alpha = clamp(0.68 - projection.depth / 1800, 0.16, 0.58);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(projection.x, projection.groundY + Math.max(1, height * 0.08));
+      ctx.rotate(rotation);
+      ctx.drawImage(sprite, -width / 2, -height / 2, width, height);
+      ctx.restore();
+    }
+  };
+
   const render = () => {
     if (!ctx || !player) return;
     const scaleX = canvas.width / VIEW_W;
@@ -2958,6 +3186,7 @@
     ctx.translate(-VIEW_W / 2, -VIEW_H / 2);
     drawBackdrop();
     drawGroundMotion();
+    drawGroundDetails();
 
     const drawables = [];
     for (const obstacle of obstacles) {
@@ -3104,6 +3333,7 @@
   const renderEnemySelector = () => {
     const host = $("enemy-selector");
     if (!host) return;
+    host.classList.add("hidden");
     const options = [
       { id: "auto", name: "随关卡", note: "默认章节阵营" },
       { id: "tiger", name: "德国虎式", note: "重甲两炮 · 火力高" },
@@ -3233,9 +3463,15 @@
   const updateMobileControls = () => {
     const fire = $("mobile-fire");
     const aim = $("mobile-aim");
+    const machineGun = $("mobile-mg");
     const strafe = $("mobile-strafe");
     const hidden = state !== "playing" || locked;
     if (fire) fire.classList.toggle("hidden", hidden);
+    if (machineGun) {
+      machineGun.classList.toggle("hidden", hidden);
+      machineGun.classList.toggle("active", mobileMgHeld);
+      machineGun.setAttribute("aria-pressed", mobileMgHeld ? "true" : "false");
+    }
     if (strafe) strafe.classList.toggle("hidden", hidden);
     if (aim) {
       aim.classList.toggle("hidden", hidden);
@@ -3250,6 +3486,7 @@
     lastBattleWon = false;
     keys.clear();
     mobileStrafe = 0;
+    mobileMgHeld = false;
     AudioFx.setEngine(false);
     if (player) player.aiming = false;
     setOverlay("menu", true);
@@ -3297,6 +3534,7 @@
     AudioFx.setEngine(false);
     keys.clear();
     mobileStrafe = 0;
+    mobileMgHeld = false;
     if (player) player.aiming = false;
     if (document.pointerLockElement === canvas && document.exitPointerLock) document.exitPointerLock();
     setOverlay("pause-modal", true);
@@ -3335,6 +3573,7 @@
     battleEndedAt = performance.now();
     keys.clear();
     mobileStrafe = 0;
+    mobileMgHeld = false;
     if (player) player.aiming = false;
     if (document.pointerLockElement === canvas && document.exitPointerLock) document.exitPointerLock();
     const duration = Math.max(1, Math.round((battleEndedAt - battleStartedAt) / 1000));
@@ -3367,7 +3606,7 @@
       "</div>" +
       '<p class="result-note">' + (
         won
-          ? (hasNext ? "本关敌军已清除。进入下一关后敌军、场景和工事都会变化。" : "十二关敌军全部清除，钢铁代差战役已完成。")
+          ? (hasNext ? "本关敌军已清除。进入下一关后地点、敌型和攻势都会变化。" : "九关敌军全部清除，日本、德国与美国三大战役已完成。")
           : "固定炮台不会追击。可以重新开始本关，或用履带换位、掩体挡炮再寻找侧后装甲窗口。"
       ) + "</p>";
     const body = $("result-body");
@@ -3412,6 +3651,7 @@
     if (state === "playing") {
       updatePlayer(dt);
       for (const enemy of enemies) updateEnemy(enemy, dt);
+      updateMachineGunPosts(dt);
       updateBullets(dt);
       updateEffects(dt);
       updateHud();
@@ -3439,7 +3679,7 @@
   const registerSw = () => {
     if (!("serviceWorker" in navigator)) return;
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./service-worker.js?v=22").then((registration) => {
+      navigator.serviceWorker.register("./service-worker.js?v=25").then((registration) => {
         registration.update().catch(() => {});
         registration.addEventListener("updatefound", () => {
           const installing = registration.installing;
@@ -3538,6 +3778,30 @@
       updateMobileControls();
       updateHud();
     });
+    const machineGunButton = $("mobile-mg");
+    if (machineGunButton) {
+      const release = (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        mobileMgHeld = false;
+        machineGunButton.classList.remove("active");
+        machineGunButton.setAttribute("aria-pressed", "false");
+      };
+      machineGunButton.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!player || state !== "playing" || locked) return;
+        mobileMgHeld = true;
+        machineGunButton.classList.add("active");
+        machineGunButton.setAttribute("aria-pressed", "true");
+        try {
+          machineGunButton.setPointerCapture(event.pointerId);
+        } catch (e) {}
+      });
+      machineGunButton.addEventListener("pointerup", release);
+      machineGunButton.addEventListener("pointercancel", release);
+      machineGunButton.addEventListener("pointerleave", release);
+    }
     const bindMobileStrafe = (id, value) => {
       const button = $(id);
       if (!button) return;
@@ -3604,8 +3868,8 @@
       muteButton.title = muted ? "声音已关闭" : "声音已开启";
     }
     setText("bearing-help", COARSE_POINTER
-      ? "左摇杆前后/转向 · 推到底加速 · 横移按钮 · 右摇杆环视"
-      : "W/S 前后 · A/D 转向 · Q/E 横移 · Shift 加速 · 鼠标环视");
+      ? "左摇杆前后/转向 · 推到底加速 · 横移 · 右摇杆环视 · 独立机枪键"
+      : "W/S 前后 · A/D 转向 · Q/E 横移 · Shift 加速 · F 机枪 · 鼠标环视");
     resetBattle();
     state = "menu";
     updateCanvasFrame();
@@ -3646,8 +3910,10 @@
         scene: currentSceneId(),
         sceneLabel: currentScene().label,
         enemyTotal: currentLevel().enemyTotal,
-        obstacleTotal: obstacles.length,
-        defaultEnemyType: currentLevel().enemyType
+        obstacleTotal: obstacles.filter((obstacle) => !obstacle.decorative).length,
+        groundDetailTotal: groundDetails.length,
+        defaultEnemyType: currentLevel().enemyType,
+        mobile: !!currentLevel().mobile
       },
       selectedEnemyType,
       player: player ? {
@@ -3680,6 +3946,7 @@
         shotsFired: enemy.shotsFired,
         muzzleFlash: enemy.muzzleFlash,
         fixed: enemy.fixed,
+        mobile: enemy.mobile,
         burning: enemy.burning
       })),
       visibleEnemyIds: visibleEnemies().map((enemy) => enemy.id),
@@ -3709,10 +3976,20 @@
       score,
       obstacles: obstacles.map((obstacle) => ({
         type: obstacle.type,
+        variant: obstacle.artVariant || "",
+        x: obstacle.x,
+        y: obstacle.y,
+        w: obstacle.w,
+        h: obstacle.h,
         hp: obstacle.hp,
         destroyed: obstacle.destroyed,
         sourceId: obstacle.sourceId || null,
         burning: obstacle.burningUntil > performance.now()
+      })),
+      groundDetails: groundDetails.map((detail) => ({
+        type: detail.type,
+        variant: detail.artVariant,
+        ready: !!coverImage(detail)
       }))
     }),
     startBattle,
@@ -3828,6 +4105,9 @@
       const selection = enemySpriteView(enemy);
       return !!tankImage(enemy.type.artId, selection.view);
     },
+    propReady: (type, variant = "") => !!coverImage({ type, artVariant: variant }),
+    groundDetailReady: (variant) => !!coverImage({ type: "groundDetail", artVariant: variant }),
+    sceneReady: (sceneId) => !!backdropImage(sceneId),
     cockpitInfo: () => {
       const art = player && D.COCKPIT_ART && D.COCKPIT_ART[player.type.artId];
       const image = cockpitImage();

@@ -363,8 +363,8 @@ async function run() {
     if (!platform.writesAfterFlush || platform.writesAfterFlush <= platform.writesWhileFailed) failures.push("恢复网络后未补传");
     if (pwa.scope !== ORIGIN + "/tank/") failures.push("SW scope 不正确");
     if (!pwa.deletedOwnOld || !pwa.keptOtherApp) failures.push("缓存隔离不正确");
-    if (pwa.assetCache.count < 34) failures.push("PWA 素材预缓存不完整");
-    if (pwa.assetCache.totalBytes > 2 * 1024 * 1024) failures.push("PWA 素材包体超过 2 MiB");
+    if (pwa.assetCache.count < 68) failures.push("PWA 素材预缓存不完整");
+    if (pwa.assetCache.totalBytes > 8 * 1024 * 1024) failures.push("PWA 素材包体超过 8 MiB");
     if (!pwa.assetCache.cockpitCached) failures.push("PWA 未预缓存 99A 炮塔内部");
     if (pwa.offline.state !== "menu") failures.push("离线首屏不可用");
     if (portalFailure.state !== "menu" || !portalFailure.canvas) failures.push("portal 不可用时游戏未启动");

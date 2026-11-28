@@ -1,7 +1,7 @@
 {
   "generated": "tools/process-vidu-assets.py",
   "source": "art-source/vidu",
-  "totalBytes": 1545340,
+  "totalBytes": 4415184,
   "assets": [
     {
       "path": "assets/tanks/cn-99a-front.webp",
@@ -266,6 +266,366 @@
       "bytes": 117256,
       "sha256": "301268377900d3aca43739fb828b973d8470926810f610dd8ffa602a53fb1508",
       "source": "art-source/vidu/稀疏林地远景全景.webp"
+    },
+    {
+      "path": "assets/scenes/japan-coast.webp",
+      "width": 1920,
+      "height": 1081,
+      "bytes": 288238,
+      "sha256": "23368f8f35b34dfbae64f307eaa4aa0823a6cac94f6895828450a9e9dfa87903",
+      "source": "art-source/vidu/日本冲绳-庆良间海岸-01.jpeg"
+    },
+    {
+      "path": "assets/scenes/japan-mountain.webp",
+      "width": 1364,
+      "height": 768,
+      "bytes": 158002,
+      "sha256": "c64b8f32600f62a4111cb3e1bd2c28aa66a2e305c01e57cf8123368e9a97d7ab",
+      "source": "art-source/vidu/日本富士山麓-02.webp"
+    },
+    {
+      "path": "assets/scenes/japan-city.webp",
+      "width": 1360,
+      "height": 771,
+      "bytes": 123930,
+      "sha256": "5dc5fd87197ec5901eb5d1925d4396443a5c814f4df54b46699b35491a8d73a9",
+      "source": "art-source/vidu/日本横滨港湾-03.webp"
+    },
+    {
+      "path": "assets/scenes/germany-coast.webp",
+      "width": 1360,
+      "height": 771,
+      "bytes": 198114,
+      "sha256": "f4d09069775dd67132d7dd581c7b53f05ce3a83d65fca7fdbd6eed64288a15e1",
+      "source": "art-source/vidu/德国吕根白垩海岸-03.webp"
+    },
+    {
+      "path": "assets/scenes/germany-mountain.webp",
+      "width": 1364,
+      "height": 768,
+      "bytes": 240018,
+      "sha256": "360aac4cf0c140c579fd9f4021a7c256280979241b8cfce070943e42f61414a9",
+      "source": "art-source/vidu/德国巴伐利亚阿尔卑斯山麓-02.webp"
+    },
+    {
+      "path": "assets/scenes/germany-city.webp",
+      "width": 1360,
+      "height": 771,
+      "bytes": 156896,
+      "sha256": "14600bfbaf79fafcc7ca1ff27b38bd46c306179c182f1f7e3d3a92007049ef66",
+      "source": "art-source/vidu/德国科隆莱茵港-03.webp"
+    },
+    {
+      "path": "assets/scenes/usa-coast.webp",
+      "width": 1364,
+      "height": 768,
+      "bytes": 161104,
+      "sha256": "aafac8cc4705035c5d0771bf7758ef8f31f3adf2f69fb66f2a7ab648679b9e4c",
+      "source": "art-source/vidu/美国大苏尔海岸-03.webp"
+    },
+    {
+      "path": "assets/scenes/usa-mountain.webp",
+      "width": 1360,
+      "height": 771,
+      "bytes": 305968,
+      "sha256": "7d631c677a4dee59dad3c60b653f90d0c3f12bfa2aa4f5a17dbe1a5ed53d91e8",
+      "source": "art-source/vidu/美国落基山山口-02.webp"
+    },
+    {
+      "path": "assets/scenes/usa-city.webp",
+      "width": 1364,
+      "height": 768,
+      "bytes": 140742,
+      "sha256": "2654d23a0d1b7d9ee1bf710a7e018ac385516150024c4670a31f60a5934e3cb5",
+      "source": "art-source/vidu/美国芝加哥湖滨-03.webp"
+    },
+    {
+      "path": "assets/props/jp-mg92-nest.webp",
+      "width": 463,
+      "height": 285,
+      "bytes": 29996,
+      "sha256": "1a0498fabaf3cc00dfa1ceee8cda686291a7c3e9a861c2423fc1841d0d59b685",
+      "source": "art-source/vidu/日本环境物件与机枪堡-02.webp"
+    },
+    {
+      "path": "assets/props/jp-red-pine.webp",
+      "width": 431,
+      "height": 384,
+      "bytes": 44700,
+      "sha256": "d5b60af6163d4fa4fd583c98ca9daefa426bda0d750c372e4ad9a2192ce83fa5",
+      "source": "art-source/vidu/日本环境物件与机枪堡-02.webp"
+    },
+    {
+      "path": "assets/props/jp-bamboo.webp",
+      "width": 386,
+      "height": 388,
+      "bytes": 56120,
+      "sha256": "1d3b3881820dde3e1d642e792cb936db400836b298996cf60c12e5cb39be0f4d",
+      "source": "art-source/vidu/日本环境物件与机枪堡-02.webp"
+    },
+    {
+      "path": "assets/props/jp-coral-rock.webp",
+      "width": 466,
+      "height": 282,
+      "bytes": 42922,
+      "sha256": "503ae2b2b681a3288ec5c7529ad7171eff60b3b9effa3a5b1047689059ddeb20",
+      "source": "art-source/vidu/日本环境物件与机枪堡-02.webp"
+    },
+    {
+      "path": "assets/props/jp-beach-obstacle.webp",
+      "width": 407,
+      "height": 279,
+      "bytes": 28080,
+      "sha256": "4f31eaf8c3d5af8e711461202a50761182d3bac494175c2dae00525321ac7a5b",
+      "source": "art-source/vidu/日本环境物件与机枪堡-02.webp"
+    },
+    {
+      "path": "assets/props/jp-lava-wall.webp",
+      "width": 460,
+      "height": 229,
+      "bytes": 39088,
+      "sha256": "45b347668e0dc31e04d8787e95aaf6dd6819e7220090691804c4e0dedbe250dd",
+      "source": "art-source/vidu/日本环境物件与机枪堡-02.webp"
+    },
+    {
+      "path": "assets/props/de-mg42-nest.webp",
+      "width": 460,
+      "height": 256,
+      "bytes": 32002,
+      "sha256": "7f7b9d3208caa499e3974fba584a6d81837ccc7db71feb6b564da1a5a467e63a",
+      "source": "art-source/vidu/德国环境物件与机枪堡-01.webp"
+    },
+    {
+      "path": "assets/props/de-beech-tree.webp",
+      "width": 388,
+      "height": 386,
+      "bytes": 51136,
+      "sha256": "6ecc9152792caafb664eeab34d06f9ee8fa7aac0f1b1635ae39649c4b6652b5e",
+      "source": "art-source/vidu/德国环境物件与机枪堡-01.webp"
+    },
+    {
+      "path": "assets/props/de-limestone-rock.webp",
+      "width": 449,
+      "height": 280,
+      "bytes": 38928,
+      "sha256": "1ecd46d1f936cce52c92178382279851ce030175765d28d97cfac1155676eb63",
+      "source": "art-source/vidu/德国环境物件与机枪堡-01.webp"
+    },
+    {
+      "path": "assets/props/de-dragon-teeth.webp",
+      "width": 463,
+      "height": 269,
+      "bytes": 30744,
+      "sha256": "d731a3d29c35e2c86d7db15452f3e5617dcd9ee090d664a09eb5055179534192",
+      "source": "art-source/vidu/德国环境物件与机枪堡-01.webp"
+    },
+    {
+      "path": "assets/props/de-wreck-truck.webp",
+      "width": 458,
+      "height": 263,
+      "bytes": 32720,
+      "sha256": "1967f559311f03ea1393d4f304e2931086d95fd3991ef1402bf5fd3f95db165d",
+      "source": "art-source/vidu/德国环境物件与机枪堡-01.webp"
+    },
+    {
+      "path": "assets/props/de-log-barricade.webp",
+      "width": 428,
+      "height": 268,
+      "bytes": 26314,
+      "sha256": "a88f2e5e570515e02305ad7c0ad553e1cb9b65a405dae1549b0ee24c51ee5d2b",
+      "source": "art-source/vidu/德国环境物件与机枪堡-01.webp"
+    },
+    {
+      "path": "assets/props/us-m2-nest.webp",
+      "width": 260,
+      "height": 178,
+      "bytes": 13272,
+      "sha256": "540eb0089fbb9b69033b58dffe548fc69ec98c2e45e71b31d841ff578d1d301e",
+      "source": "art-source/vidu/美国环境物件与机枪堡-02.webp"
+    },
+    {
+      "path": "assets/props/us-monterey-cypress.webp",
+      "width": 347,
+      "height": 280,
+      "bytes": 21748,
+      "sha256": "2dbed1cea4c47e5e960a457c63b78bf5701635c5c8658bbdae0fdc7523d2f9fe",
+      "source": "art-source/vidu/美国环境物件与机枪堡-02.webp"
+    },
+    {
+      "path": "assets/props/us-granite-boulder.webp",
+      "width": 291,
+      "height": 192,
+      "bytes": 14394,
+      "sha256": "9c5c967e7109c10496eeacd4e25f3c6607ebb45a9aa9d9b2953ea742f17ccc77",
+      "source": "art-source/vidu/美国环境物件与机枪堡-02.webp"
+    },
+    {
+      "path": "assets/props/us-hedgehog.webp",
+      "width": 216,
+      "height": 240,
+      "bytes": 12132,
+      "sha256": "6f4e52d48e013934cdd773272d3d4b51924d3eed3d5b91947056af5932119c73",
+      "source": "art-source/vidu/美国环境物件与机枪堡-02.webp"
+    },
+    {
+      "path": "assets/props/us-crate-barrels.webp",
+      "width": 224,
+      "height": 224,
+      "bytes": 9144,
+      "sha256": "f7caa9144cb902a3e7fb1267c4023cb4c5eb77917d28d34ecd13fa8a320a7211",
+      "source": "art-source/vidu/美国环境物件与机枪堡-02.webp"
+    },
+    {
+      "path": "assets/props/us-wreck-jeep.webp",
+      "width": 297,
+      "height": 213,
+      "bytes": 18554,
+      "sha256": "c269e5ea6f77010d7ddc1402ddb29f9b0a71ac9a4193a2d6c75520ff87338ef4",
+      "source": "art-source/vidu/美国环境物件与机枪堡-02.webp"
+    },
+    {
+      "path": "assets/props/city-brick-ruin.webp",
+      "width": 252,
+      "height": 384,
+      "bytes": 27426,
+      "sha256": "c3a8678fa18d159a2b2786ce9a3eedd83f0230fba30928876825b846ed12c6a5",
+      "source": "art-source/vidu/城市建筑与街道物件-02.webp"
+    },
+    {
+      "path": "assets/props/city-warehouse.webp",
+      "width": 251,
+      "height": 240,
+      "bytes": 19740,
+      "sha256": "e2b72c63f6f35102ef9aad2029fc5ef958b140fd53117f6496de73d7230164db",
+      "source": "art-source/vidu/城市建筑与街道物件-02.webp"
+    },
+    {
+      "path": "assets/props/city-office.webp",
+      "width": 264,
+      "height": 384,
+      "bytes": 18488,
+      "sha256": "60c8d7ac06cd8a70ec20a2706234e2a4dd80524bf65206149fc62d36f6e8baf7",
+      "source": "art-source/vidu/城市建筑与街道物件-02.webp"
+    },
+    {
+      "path": "assets/props/city-barrier-rubble.webp",
+      "width": 234,
+      "height": 136,
+      "bytes": 9614,
+      "sha256": "81bb5e7269a155cf741188908a8d0ed5371af6d9ba11664ba8879d1f67801ecf",
+      "source": "art-source/vidu/城市建筑与街道物件-02.webp"
+    },
+    {
+      "path": "assets/props/city-street-furniture.webp",
+      "width": 200,
+      "height": 384,
+      "bytes": 10780,
+      "sha256": "07f24ea2b6c1f650fbec278a149e50009dc64b91628f623723e398c421c3f8e1",
+      "source": "art-source/vidu/城市建筑与街道物件-02.webp"
+    },
+    {
+      "path": "assets/props/city-wreck-truck.webp",
+      "width": 287,
+      "height": 224,
+      "bytes": 22786,
+      "sha256": "721c534a85e9904ecfa7efafa25f11b8dcbee86bdb5571ed0f399fe0905a3e24",
+      "source": "art-source/vidu/城市建筑与街道物件-02.webp"
+    },
+    {
+      "path": "assets/props/jp-black-pine.webp",
+      "width": 276,
+      "height": 348,
+      "bytes": 29190,
+      "sha256": "0d6c1ee546cafa3c3d893ec5048d07e722acd51316577c4894a3c843aa5ef4cf",
+      "source": "art-source/vidu/日本德国美国植被岩石扩展-01.webp"
+    },
+    {
+      "path": "assets/props/jp-dense-bamboo.webp",
+      "width": 184,
+      "height": 411,
+      "bytes": 39238,
+      "sha256": "db2023dac08ed9cb336c27f2f6db2bbe779b32a1231e1fb0a940fae02fa2e668",
+      "source": "art-source/vidu/日本德国美国植被岩石扩展-01.webp"
+    },
+    {
+      "path": "assets/props/de-alpine-spruce.webp",
+      "width": 206,
+      "height": 460,
+      "bytes": 36642,
+      "sha256": "bdd5305bb3d0d5ee119fd8c2eed87616107a7e048e68ad9f2789ce500364e3c9",
+      "source": "art-source/vidu/日本德国美国植被岩石扩展-01.webp"
+    },
+    {
+      "path": "assets/props/de-moss-rock.webp",
+      "width": 226,
+      "height": 276,
+      "bytes": 25446,
+      "sha256": "6e29b9e9b1eb99bdd329988b78e4efa0d5cdc70d451623c475bf241271e3f3fe",
+      "source": "art-source/vidu/日本德国美国植被岩石扩展-01.webp"
+    },
+    {
+      "path": "assets/props/us-ponderosa-pine.webp",
+      "width": 178,
+      "height": 460,
+      "bytes": 30468,
+      "sha256": "d5e32a25fc2f9fce24b9b0241fca65469f7a7b19e228d2003ea2c91c2c34bcdd",
+      "source": "art-source/vidu/日本德国美国植被岩石扩展-01.webp"
+    },
+    {
+      "path": "assets/props/us-scrub-oak.webp",
+      "width": 250,
+      "height": 267,
+      "bytes": 31522,
+      "sha256": "c199f1282b9184eeecc3c191a81f7a57d899a671d858f97142e18b843242a89e",
+      "source": "art-source/vidu/日本德国美国植被岩石扩展-01.webp"
+    },
+    {
+      "path": "assets/ground-details/shell-crater.webp",
+      "width": 345,
+      "height": 336,
+      "bytes": 41164,
+      "sha256": "79ce019815684ee3379375df67665157c8007f0872bcce080026c9a345b116f4",
+      "source": "art-source/vidu/战场地面痕迹-01.webp"
+    },
+    {
+      "path": "assets/ground-details/track-ruts.webp",
+      "width": 275,
+      "height": 472,
+      "bytes": 53050,
+      "sha256": "2783963dc67181b3a2c02eef29bc08a0ea1690314e85e9c4058d915407611d60",
+      "source": "art-source/vidu/战场地面痕迹-01.webp"
+    },
+    {
+      "path": "assets/ground-details/casings.webp",
+      "width": 244,
+      "height": 360,
+      "bytes": 25692,
+      "sha256": "54eaeb819e2dd0283ea0f63c21b86a90cb5d88119d9532320505a2a97cc0ea69",
+      "source": "art-source/vidu/战场地面痕迹-01.webp"
+    },
+    {
+      "path": "assets/ground-details/burn-scar.webp",
+      "width": 330,
+      "height": 411,
+      "bytes": 50348,
+      "sha256": "ebbc59a5782e4809726dd23c82ca98665effb71a2c2894cf8f71a30f754a8c4f",
+      "source": "art-source/vidu/战场地面痕迹-01.webp"
+    },
+    {
+      "path": "assets/ground-details/concrete-debris.webp",
+      "width": 340,
+      "height": 433,
+      "bytes": 52590,
+      "sha256": "9920ba09170ee2419ee516872a911d5f83e78d829b88f7a48f6f6c1b47d4aa5e",
+      "source": "art-source/vidu/战场地面痕迹-01.webp"
+    },
+    {
+      "path": "assets/ground-details/sandbag-debris.webp",
+      "width": 320,
+      "height": 380,
+      "bytes": 30654,
+      "sha256": "5469aea8244d6b0bdbc83ea8ee6cfb6be31cbf7700130d447ff800547ea3c816",
+      "source": "art-source/vidu/战场地面痕迹-01.webp"
     },
     {
       "path": "assets/cockpit/cn-99a-gunner.webp",
