@@ -350,9 +350,9 @@ window.TankData = (() => {
       const angle = -Math.PI / 2 + ((index + 0.5) / Math.max(1, count) - 0.5) * 2.2 + (rand() - 0.5) * 0.16;
       const radius = minDistance + rand() * (maxDistance - minDistance);
       return {
-        x: Math.round(center.x + Math.cos(angle) * radius - 20),
+        x: Math.round(center.x + Math.cos(angle) * radius - 40),
         y: Math.round(center.y + Math.sin(angle) * radius - 20),
-        w: 40,
+        w: 80,
         h: 40,
         type: "machineGun",
         artVariant: country,
@@ -615,7 +615,14 @@ window.TankData = (() => {
       height: 62,
       fill: "#65533b",
       edge: "#95805f",
-      pattern: "#32291d"
+      pattern: "#32291d",
+      crewHp: 8,
+      crewLayout: [
+        { slot: 0, name: "左翼警戒兵", x: 0.04, y: 0.35, w: 0.22, h: 0.58 },
+        { slot: 1, name: "主射手", x: 0.28, y: 0.43, w: 0.24, h: 0.54 },
+        { slot: 2, name: "弹药手", x: 0.54, y: 0.43, w: 0.22, h: 0.52 },
+        { slot: 3, name: "右翼警戒兵", x: 0.76, y: 0.35, w: 0.22, h: 0.58 }
+      ]
     },
     wreck: {
       label: "坦克残骸",

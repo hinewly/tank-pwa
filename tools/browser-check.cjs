@@ -693,6 +693,51 @@ async function run() {
       first: window.__tankTest.damageObstacleOfType("machineGun", 80),
       second: window.__tankTest.damageObstacleOfType("machineGun", 80)
     }));
+    report.machineGunCrewCombat = await desktop.evaluate(() => {
+      window.__tankTest.startBattle(0);
+      const first = window.__tankTest.damageMachineGunCrewForTest(1, 4);
+      const second = window.__tankTest.damageMachineGunCrewForTest(1, 4);
+      const allDown = window.__tankTest.eliminateMachineGunCrewForTest();
+      return { first, second, allDown };
+    });
+    if (shotDir) {
+      await desktop.evaluate(() => {
+        window.__tankTest.startBattle(0);
+        const gun = window.__tankTest.getSnapshot().obstacles.find((obstacle) => obstacle.type === "machineGun");
+        if (gun) window.__tankTest.aimAt(gun.x + gun.w * 0.4, gun.y + gun.h / 2);
+        window.__tankTest.damageMachineGunCrewForTest(1, 4);
+      });
+      await desktop.waitForTimeout(80);
+      await desktop.screenshot({
+        path: path.join(shotDir, "PC端-v0.7.4-机枪手受击-20261129.png"),
+        fullPage: true
+      });
+      await desktop.evaluate(() => window.__tankTest.damageMachineGunCrewForTest(1, 4));
+      await desktop.waitForTimeout(180);
+      await desktop.screenshot({
+        path: path.join(shotDir, "PC端-v0.7.4-机枪手倒下-20261129.png"),
+        fullPage: true
+      });
+    }
+    const machineGunProjectileBefore = await desktop.evaluate(() => {
+      window.__tankTest.startBattle(0);
+      const snapshot = window.__tankTest.getSnapshot();
+      const gun = snapshot.obstacles.find((obstacle) => obstacle.type === "machineGun");
+      const shot = window.__tankTest.fireAtMachineGunCrewForTest(1);
+      return { shot, crew: gun.crew };
+    });
+    await desktop.waitForTimeout(900);
+    const machineGunProjectileAfter = await desktop.evaluate(() => {
+      const snapshot = window.__tankTest.getSnapshot();
+      const gun = snapshot.obstacles.find((obstacle) => obstacle.type === "machineGun");
+      return { crew: gun.crew, crewAlive: gun.crewAlive };
+    });
+    report.machineGunCrewProjectile = {
+      shot: machineGunProjectileBefore.shot,
+      before: machineGunProjectileBefore.crew,
+      after: machineGunProjectileAfter.crew,
+      crewAlive: machineGunProjectileAfter.crewAlive
+    };
     await desktop.evaluate(() => window.__tankTest.startBattle(0));
     report.coverDurability = await desktop.evaluate(() => {
       window.__tankTest.startBattle(0);
@@ -1261,6 +1306,8 @@ async function run() {
   const mobileCombat = report.mobileCombat || {};
   const playerMachineGun = report.playerMachineGun || {};
   const machineGunDamage = report.machineGunDamage || {};
+  const machineGunCrewCombat = report.machineGunCrewCombat || {};
+  const machineGunCrewProjectile = report.machineGunCrewProjectile || {};
   const cockpitBase = cockpit.base || {};
   const cockpitAim = cockpit.aim || {};
   const passed = (
@@ -1426,6 +1473,24 @@ async function run() {
     machineGunDamage.second?.before === 40 &&
     machineGunDamage.second?.after === 0 &&
     machineGunDamage.second?.destroyed === true &&
+    machineGunCrewCombat.first?.before === 8 &&
+    machineGunCrewCombat.first?.after === 4 &&
+    machineGunCrewCombat.first?.alive === true &&
+    machineGunCrewCombat.first?.crewAlive === 4 &&
+    /受击/.test(machineGunCrewCombat.first?.feedback || "") &&
+    machineGunCrewCombat.second?.before === 4 &&
+    machineGunCrewCombat.second?.after === 0 &&
+    machineGunCrewCombat.second?.alive === false &&
+    machineGunCrewCombat.second?.crewAlive === 3 &&
+    /倒下/.test(machineGunCrewCombat.second?.feedback || "") &&
+    machineGunCrewCombat.second?.audio?.events?.crewDowns >= 1 &&
+    machineGunCrewCombat.allDown?.crewAlive === 0 &&
+    machineGunCrewCombat.allDown?.disabled === true &&
+    machineGunCrewCombat.allDown?.shotsFired === 0 &&
+    machineGunCrewProjectile.shot?.fired === true &&
+    machineGunCrewProjectile.before?.find((crew) => crew.slot === 1)?.hp === 8 &&
+    machineGunCrewProjectile.after?.find((crew) => crew.slot === 1)?.hp === 4 &&
+    machineGunCrewProjectile.crewAlive === 4 &&
     ["concrete", "sandbag", "wood", "earth"].every((type) => report.combat.coverTypes.includes(type)) &&
     ring.total === 10 &&
     ring.seen === 10 &&

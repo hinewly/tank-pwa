@@ -9,7 +9,7 @@
   const LEVELS = D.LEVELS;
   const VIEW_W = 1280;
   const VIEW_H = 720;
-  const APP_VERSION = "v0.7.3";
+  const APP_VERSION = "v0.7.4";
   const FOV = 1.72;
   const HALF_FOV = FOV / 2;
   const BASE_FOCAL = (VIEW_W / 2) / Math.tan(HALF_FOV);
@@ -254,6 +254,8 @@
       nearMisses: 0,
       ricochets: 0,
       hits: 0,
+      crewHits: 0,
+      crewDowns: 0,
       sampleShots: 0,
       fallbackShots: 0
     };
@@ -516,6 +518,17 @@
         noise(0.045, (isPlayer ? 0.12 : 0.08) * attenuation, isPlayer ? 4300 : 2200, pan);
         tone(isPlayer ? 165 : 120, 72, 0.055, "square", (isPlayer ? 0.045 : 0.03) * attenuation);
       },
+      crewHit: (distance = 0, down = false, pan = 0) => {
+        const ac = get();
+        if (!ac || muted) return;
+        events.crewHits += 1;
+        if (down) events.crewDowns += 1;
+        const attenuation = clamp(1 - distance / 1600, 0.35, 1);
+        // 短促的失声/呼喊和装备碰撞，不依赖额外人声音频文件。
+        tone(down ? 430 : 520, down ? 105 : 180, down ? 0.2 : 0.12, "sawtooth", 0.035 * attenuation);
+        tone(down ? 760 : 690, down ? 180 : 290, 0.11, "triangle", 0.018 * attenuation);
+        noise(down ? 0.16 : 0.08, 0.055 * attenuation, 980, pan);
+      },
       whoosh: () => {
         const ac = get();
         if (!ac || muted) return;
@@ -733,6 +746,16 @@
         entity.burstLeft = 0;
         entity.burstTimer = 0;
         entity.muzzleFlash = 0;
+        entity.disabled = false;
+        entity.crew = (meta.crewLayout || []).map((crew) => ({
+          ...crew,
+          hp: meta.crewHp || 8,
+          maxHp: meta.crewHp || 8,
+          alive: true,
+          hitFlash: 0,
+          downAt: 0
+        }));
+        entity.crewAlive = entity.crew.length;
       }
       return entity;
     });
@@ -922,6 +945,58 @@
       : clamp(Math.sin(angleDelta(player ? player.turretAngle : 0, enemyBearing)), -1, 1);
     AudioFx.shoot(tank.isPlayer, tank.isPlayer ? 0 : distanceBetween(tank, player), shotPan);
     addMuzzleSmoke(x, y, shotAngle);
+    return true;
+  };
+
+  const machineGunCrewAtImpact = (obstacle, bullet, impactZ, obstacleHeight) => {
+    if (!obstacle.crew || !obstacle.crew.length || !obstacleHeight) return null;
+    const nx = clamp((bullet.x - obstacle.x) / Math.max(1, obstacle.w), 0, 1);
+    const ny = clamp(impactZ / obstacleHeight, 0, 1);
+    return obstacle.crew.find((crew) =>
+      crew.alive &&
+      nx >= crew.x &&
+      nx <= crew.x + crew.w &&
+      ny >= crew.y &&
+      ny <= crew.y + crew.h
+    ) || null;
+  };
+
+  const damageMachineGunCrew = (obstacle, bullet, impactZ, obstacleHeight) => {
+    if (!bullet.isPlayer || obstacle.type !== "machineGun" || !obstacle.crew) return false;
+    const crew = machineGunCrewAtImpact(obstacle, bullet, impactZ, obstacleHeight);
+    if (!crew) return false;
+    const damage = Math.max(1, Math.round(bullet.damage || (bullet.isMachineGun ? 4 : B.playerDamage)));
+    crew.hp = Math.max(0, crew.hp - damage);
+    crew.hitFlash = 1;
+    const down = crew.hp <= 0;
+    const worldX = obstacle.x + obstacle.w * (crew.x + crew.w / 2);
+    const worldY = obstacle.y + obstacle.h / 2;
+    shotsHit += 1;
+    hitMarker = down ? 0.4 : 0.28;
+    screenShake = Math.max(screenShake, down ? 4 : 2);
+    addBurst(worldX, worldY, down ? "#d7b27b" : "#d5c39c", down ? 18 : 8, down ? 120 : 70);
+    AudioFx.crewHit(
+      player ? distanceBetween(player, { x: worldX, y: worldY }) : 0,
+      down,
+      player ? clamp(Math.sin(angleDelta(player.turretAngle, Math.atan2(worldY - player.y, worldX - player.x))), -1, 1) : 0
+    );
+    if (down) {
+      crew.alive = false;
+      crew.downAt = performance.now();
+      obstacle.crewAlive = Math.max(0, obstacle.crewAlive - 1);
+      addFloat(worldX, worldY, crew.name + "倒下", "#ffb38f", 17);
+      if (obstacle.crewAlive === 0) {
+        obstacle.disabled = true;
+        obstacle.burstLeft = 0;
+        addRing(worldX, worldY, 34, "rgba(236,148,102,.7)", 0.36);
+        showShotFeedback("机枪组已失去战斗力", "#ffd3b8", 1.4);
+      } else {
+        showShotFeedback(crew.name + "倒下 · 剩 " + obstacle.crewAlive + " 人", "#ffd3b8", 1.2);
+      }
+    } else {
+      addFloat(worldX, worldY, crew.name + "受击", "#f5c99e", 15);
+      showShotFeedback(crew.name + "受击 · 再中即倒", "#f5c99e", 1.1);
+    }
     return true;
   };
 
@@ -1149,7 +1224,7 @@
   const updateMachineGunPosts = (dt) => {
     if (!player || !player.alive) return;
     for (const gun of obstacles) {
-      if (gun.type !== "machineGun" || gun.destroyed) continue;
+      if (gun.type !== "machineGun" || gun.destroyed || gun.disabled || gun.crewAlive <= 0) continue;
       gun.muzzleFlash = Math.max(0, gun.muzzleFlash - dt * 9);
       const x = gun.x + gun.w / 2;
       const y = gun.y + gun.h / 2;
@@ -1226,6 +1301,7 @@
       let nearestT = 1;
       let hitType = null;
       let hitTarget = null;
+      let hitImpactZ = 0;
       const playerPassDistance = (!bullet.isPlayer && player && player.alive)
         ? pointSegmentDistance(player.x, player.y, bullet.px, bullet.py, bullet.x, bullet.y)
         : Infinity;
@@ -1239,6 +1315,7 @@
           nearestT = t;
           hitType = "obstacle";
           hitTarget = obstacle;
+          hitImpactZ = impactZ;
         }
       }
       for (const tank of [player, ...enemies]) {
@@ -1256,7 +1333,13 @@
         bullet.y = lerp(bullet.py, bullet.y, nearestT);
         bullet.z = lerp(bullet.pz, bullet.z, nearestT);
         bullet.alive = false;
-        if (hitType === "obstacle") damageObstacle(hitTarget, bullet);
+        if (hitType === "obstacle") {
+          const obstacleHeight = hitTarget.meta
+            ? hitTarget.meta.height * (OBSTACLE_HEIGHT_FACTOR[hitTarget.type] || 0.9)
+            : 0;
+          const crewHit = damageMachineGunCrew(hitTarget, bullet, hitImpactZ, obstacleHeight);
+          if (!crewHit) damageObstacle(hitTarget, bullet);
+        }
         else if (hitType === "tank") damageTank(hitTarget, bullet);
         else {
           addBurst(bullet.x, bullet.y, "#d9d0ad", 8, 90);
@@ -1298,7 +1381,12 @@
       ring.radius = lerp(7, ring.maxRadius, 1 - ring.life / ring.maxLife);
     }
     rings = rings.filter((ring) => ring.life > 0);
-    for (const obstacle of obstacles) obstacle.hitFlash = Math.max(0, obstacle.hitFlash - dt * 3.5);
+    for (const obstacle of obstacles) {
+      obstacle.hitFlash = Math.max(0, obstacle.hitFlash - dt * 3.5);
+      if (obstacle.crew) {
+        for (const crew of obstacle.crew) crew.hitFlash = Math.max(0, crew.hitFlash - dt * 4.2);
+      }
+    }
     screenShake = Math.max(0, screenShake - dt * 28);
     damageFlash = Math.max(0, damageFlash - dt * 2);
     hitMarker = Math.max(0, hitMarker - dt * 3);
@@ -2206,6 +2294,48 @@
     contact.addColorStop(1, "rgba(20,18,12,.5)");
     ctx.fillStyle = contact;
     ctx.fillRect(projection.x - spriteWidth * 0.5, baseY - height * 0.2, spriteWidth, height * 0.2 + 5);
+    if (obstacle.type === "machineGun" && obstacle.crew && obstacle.crew.length) {
+      for (const crew of obstacle.crew) {
+        const crewX = projection.x + ((crew.x + crew.w / 2) - 0.5) * spriteWidth;
+        const crewY = baseY - (crew.y + crew.h * 0.52) * height;
+        const crewRadius = Math.max(5, spriteWidth * crew.w * 0.38);
+        if (!crew.alive) {
+          const downAge = performance.now() - crew.downAt;
+          const smokeAlpha = downAge < 1800 ? 0.9 : 0.68;
+          ctx.save();
+          for (let puff = 0; puff < 4; puff += 1) {
+            const drift = Math.sin(downAge / 420 + puff * 1.7) * crewRadius * 0.24;
+            ctx.globalAlpha = smokeAlpha * (0.24 - puff * 0.025);
+            ctx.fillStyle = puff < 2 ? "#3d392f" : "#7a705c";
+            ctx.beginPath();
+            ctx.ellipse(
+              crewX + drift,
+              crewY - puff * crewRadius * 0.3,
+              crewRadius * (0.8 + puff * 0.24),
+              crewRadius * (0.55 + puff * 0.18),
+              -0.18,
+              0,
+              TAU
+            );
+            ctx.fill();
+          }
+          ctx.restore();
+        } else if (crew.hitFlash > 0) {
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = crew.hitFlash * 0.62;
+          const flash = ctx.createRadialGradient(crewX, crewY, 1, crewX, crewY, crewRadius * 1.35);
+          flash.addColorStop(0, "rgba(255,240,176,.9)");
+          flash.addColorStop(0.42, "rgba(236,139,76,.66)");
+          flash.addColorStop(1, "rgba(168,58,25,0)");
+          ctx.fillStyle = flash;
+          ctx.beginPath();
+          ctx.arc(crewX, crewY, crewRadius * 1.35, 0, TAU);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+    }
     if (sprite && obstacle.hp !== null && obstacle.maxHp && obstacle.hp < obstacle.maxHp) {
       const damage = 1 - clamp(obstacle.hp / obstacle.maxHp, 0, 1);
       ctx.strokeStyle = "rgba(37,28,17," + (0.35 + damage * 0.4) + ")";
@@ -2274,17 +2404,19 @@
         germany: "德国 MG42 机枪组 · 4人",
         usa: "美国 M2 机枪组 · 4人"
       };
-      const label = (squadNames[obstacle.artVariant] || "重机枪组") + " · " + Math.round(projection.distance) + "m";
+      const crewAlive = obstacle.crewAlive === undefined ? 4 : obstacle.crewAlive;
+      const label = (squadNames[obstacle.artVariant] || "重机枪组") + " · " +
+        crewAlive + "人 · " + Math.round(projection.distance) + "m";
       ctx.font = "700 11px -apple-system,'PingFang SC',sans-serif";
       const labelWidth = Math.max(94, ctx.measureText(label).width + 20);
       const labelY = y - (obstacle.hp < obstacle.maxHp ? 27 : 20);
-      ctx.fillStyle = "rgba(78,20,14,.88)";
+      ctx.fillStyle = crewAlive > 0 ? "rgba(78,20,14,.88)" : "rgba(48,45,38,.86)";
       roundedRect(projection.x - labelWidth / 2, labelY, labelWidth, 19, 4);
       ctx.fill();
-      ctx.strokeStyle = "rgba(255,118,82,.68)";
+      ctx.strokeStyle = crewAlive > 0 ? "rgba(255,118,82,.68)" : "rgba(178,168,142,.5)";
       ctx.lineWidth = 1;
       ctx.stroke();
-      ctx.fillStyle = "#ffd5c3";
+      ctx.fillStyle = crewAlive > 0 ? "#ffd5c3" : "#d7d0bd";
       ctx.textAlign = "center";
       ctx.fillText(label, projection.x, labelY + 13);
       ctx.textAlign = "left";
@@ -2862,7 +2994,7 @@
       if (!point.inside) continue;
       const size = obstacle.type === "concrete" ? 3 : 2;
       ctx.fillStyle = obstacle.type === "machineGun"
-        ? "rgba(239,91,68,.96)"
+        ? (obstacle.crewAlive > 0 ? "rgba(239,91,68,.96)" : "rgba(150,143,122,.62)")
         : obstacle.type === "wreck"
           ? "rgba(212,116,66,.92)"
           : "rgba(128,139,116,.5)";
@@ -3700,7 +3832,7 @@
   const registerSw = () => {
     if (!("serviceWorker" in navigator)) return;
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./service-worker.js?v=26").then((registration) => {
+      navigator.serviceWorker.register("./service-worker.js?v=27").then((registration) => {
         registration.update().catch(() => {});
         registration.addEventListener("updatefound", () => {
           const installing = registration.installing;
@@ -3999,6 +4131,15 @@
         type: obstacle.type,
         variant: obstacle.artVariant || "",
         crewCount: obstacle.crewCount || 0,
+        crewAlive: obstacle.crewAlive === undefined ? 0 : obstacle.crewAlive,
+        disabled: !!obstacle.disabled,
+        crew: obstacle.crew ? obstacle.crew.map((crew) => ({
+          slot: crew.slot,
+          name: crew.name,
+          hp: crew.hp,
+          maxHp: crew.maxHp,
+          alive: crew.alive
+        })) : [],
         x: obstacle.x,
         y: obstacle.y,
         w: obstacle.w,
@@ -4241,6 +4382,66 @@
         before,
         after: target.hp,
         destroyed: target.destroyed,
+        feedback: shotFeedback ? shotFeedback.text : ""
+      };
+    },
+    damageMachineGunCrewForTest: (slot = 0, damage = 4) => {
+      const gun = obstacles.find((obstacle) => obstacle.type === "machineGun" && !obstacle.destroyed);
+      const crew = gun && gun.crew ? gun.crew.find((item) => item.slot === slot) : null;
+      if (!gun || !crew || !crew.alive) return null;
+      const before = crew.hp;
+      const obstacleHeight = gun.meta.height * (OBSTACLE_HEIGHT_FACTOR.machineGun || 0.9);
+      damageMachineGunCrew(gun, {
+        isPlayer: true,
+        isMachineGun: damage <= B.playerDamage / 4,
+        damage,
+        x: gun.x + gun.w * (crew.x + crew.w / 2),
+        y: gun.y + gun.h / 2
+      }, obstacleHeight * 0.62, obstacleHeight);
+      return {
+        slot,
+        name: crew.name,
+        before,
+        after: crew.hp,
+        alive: crew.alive,
+        crewAlive: gun.crewAlive,
+        disabled: gun.disabled,
+        feedback: shotFeedback ? shotFeedback.text : "",
+        audio: AudioFx.info()
+      };
+    },
+    fireAtMachineGunCrewForTest: (slot = 1) => {
+      const gun = obstacles.find((obstacle) => obstacle.type === "machineGun" && !obstacle.destroyed);
+      const crew = gun && gun.crew ? gun.crew.find((item) => item.slot === slot && item.alive) : null;
+      if (!gun || !crew || !player) return null;
+      const targetX = gun.x + gun.w * (crew.x + crew.w / 2);
+      const targetY = gun.y + gun.h / 2;
+      player.turretAngle = Math.atan2(targetY - player.y, targetX - player.x);
+      player.pitch = 0;
+      return {
+        fired: firePlayerMachineGun(),
+        slot,
+        distance: Math.hypot(targetX - player.x, targetY - player.y)
+      };
+    },
+    eliminateMachineGunCrewForTest: () => {
+      const gun = obstacles.find((obstacle) => obstacle.type === "machineGun" && !obstacle.destroyed);
+      if (!gun || !gun.crew) return null;
+      for (const crew of gun.crew) {
+        if (!crew.alive) continue;
+        const obstacleHeight = gun.meta.height * (OBSTACLE_HEIGHT_FACTOR.machineGun || 0.9);
+        damageMachineGunCrew(gun, {
+          isPlayer: true,
+          isMachineGun: true,
+          damage: Math.max(8, crew.hp),
+          x: gun.x + gun.w * (crew.x + crew.w / 2),
+          y: gun.y + gun.h / 2
+        }, obstacleHeight * 0.62, obstacleHeight);
+      }
+      return {
+        crewAlive: gun.crewAlive,
+        disabled: gun.disabled,
+        shotsFired: gun.burstLeft,
         feedback: shotFeedback ? shotFeedback.text : ""
       };
     },
