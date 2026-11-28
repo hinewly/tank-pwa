@@ -9,7 +9,7 @@
   const LEVELS = D.LEVELS;
   const VIEW_W = 1280;
   const VIEW_H = 720;
-  const APP_VERSION = "v0.6.0";
+  const APP_VERSION = "v0.6.1";
   const FOV = 1.72;
   const HALF_FOV = FOV / 2;
   const BASE_FOCAL = (VIEW_W / 2) / Math.tan(HALF_FOV);
@@ -681,7 +681,7 @@
     }
     const level = currentLevel();
     selectedBackdrop = currentScene().backdrop;
-    obstacles = D.cloneObstacles(levelIndex).map((obstacle, index) => {
+    obstacles = D.cloneObstacles(levelIndex).filter((obstacle) => obstacle.type !== "wreck").map((obstacle, index) => {
       const meta = D.OBSTACLE_TYPES[obstacle.type];
       return {
         ...obstacle,
@@ -761,6 +761,27 @@
         size: 2 + Math.random() * 6,
         color,
         drag: 0.94
+      });
+    }
+  };
+
+  const addMuzzleSmoke = (x, y, angle) => {
+    for (let i = 0; i < 9; i += 1) {
+      const spread = (Math.random() - 0.5) * 0.12;
+      const drift = 8 + Math.random() * 34;
+      const life = 0.32 + Math.random() * 0.38;
+      particles.push({
+        x: x + Math.cos(angle + spread) * drift,
+        y: y + Math.sin(angle + spread) * drift,
+        z: 34 + Math.random() * 11,
+        vx: Math.cos(angle + spread) * (18 + Math.random() * 24),
+        vy: Math.sin(angle + spread) * (18 + Math.random() * 24),
+        vz: (Math.random() - 0.5) * 8,
+        life,
+        maxLife: life,
+        size: 3 + Math.random() * 6,
+        color: i < 4 ? "rgba(82,82,73,.62)" : "rgba(132,130,117,.48)",
+        drag: 0.9
       });
     }
   };
@@ -852,8 +873,7 @@
       ? 0
       : clamp(Math.sin(angleDelta(player ? player.turretAngle : 0, enemyBearing)), -1, 1);
     AudioFx.shoot(tank.isPlayer, tank.isPlayer ? 0 : distanceBetween(tank, player), shotPan);
-    addBurst(x, y, tank.isPlayer ? "#ffe08a" : "#ffb15d", 12, 145);
-    addBurst(x, y, "rgba(73,70,62,.72)", 9, 90);
+    addMuzzleSmoke(x, y, shotAngle);
     return true;
   };
 
@@ -901,32 +921,9 @@
     }
   };
 
-  const addWreck = (tank) => {
-    const meta = D.OBSTACLE_TYPES.wreck;
-    obstacles.push({
-      x: tank.x - 36,
-      y: tank.y - 42,
-      w: 72,
-      h: 84,
-      type: "wreck",
-      artVariant: ["front", "side", "rear", "alt"][kills % 4],
-      id: "wreck-" + Math.random().toString(36).slice(2),
-      sourceId: tank.id || "player",
-      hp: null,
-      maxHp: null,
-      destroyed: false,
-      blocks: true,
-      permanent: true,
-      hitFlash: 0,
-      meta,
-      burningUntil: performance.now() + (tank.isPlayer ? 0 : 9000)
-    });
-  };
-
   const destroyTank = (tank) => {
     if (!tank || !tank.alive) return;
     tank.alive = false;
-    addWreck(tank);
     addImpactExplosion(tank.x, tank.y, true);
     addBurst(tank.x, tank.y, "#ffb347", 50, 280);
     addBurst(tank.x, tank.y, "#333a31", 28, 150);
@@ -939,7 +936,7 @@
       return;
     }
     enemies = enemies.filter((enemy) => enemy !== tank);
-    addFloat(tank.x, tank.y, "残骸留场", "#ffd08a", 19);
+    addFloat(tank.x, tank.y, "完全摧毁", "#ffd08a", 19);
     kills += 1;
     combo = comboTime > 0 ? combo + 1 : 1;
     comboTime = B.comboWindow;
@@ -2380,26 +2377,8 @@
       const p = projectWorld(bullet.x, bullet.y, bullet.z);
       if (!p) continue;
       const previous = projectWorld(bullet.px, bullet.py, bullet.pz);
-      if (previous) {
-        const trailTone = bullet.isPlayer ? "214,190,132" : "189,139,84";
-        for (let i = 1; i <= 3; i += 1) {
-          const t = i * 0.16;
-          const px = lerp(previous.x, p.x, 1 - t);
-          const py = lerp(previous.y, p.y, 1 - t);
-          ctx.fillStyle = "rgba(" + trailTone + "," + (0.16 - i * 0.035) + ")";
-          ctx.beginPath();
-          ctx.arc(px, py, clamp((2.4 + i) * p.scale, 1, 8), 0, TAU);
-          ctx.fill();
-        }
-        ctx.strokeStyle = "rgba(" + trailTone + ",.32)";
-        ctx.lineWidth = clamp(2.2 * p.scale, 1, 4);
-        ctx.beginPath();
-        ctx.moveTo(lerp(previous.x, p.x, 0.45), lerp(previous.y, p.y, 0.45));
-        ctx.lineTo(p.x, p.y);
-        ctx.stroke();
-      }
-      const shellLength = clamp(25 * Math.sqrt(p.scale), 34, 88);
-      const shellHeight = clamp(shellLength * 0.16, 4, 10);
+      const shellLength = clamp(10 * Math.sqrt(p.scale), 7, 20);
+      const shellHeight = clamp(shellLength * 0.2, 1.8, 4.2);
       const angle = previous
         ? Math.atan2(p.y - previous.y, p.x - previous.x)
         : Math.atan2(bullet.vy, bullet.vx);
@@ -2407,75 +2386,55 @@
       ctx.translate(p.x, p.y);
       ctx.rotate(angle);
 
-      ctx.globalCompositeOperation = "lighter";
-      const tracer = ctx.createLinearGradient(-shellLength * 2.15, 0, shellLength * 0.55, 0);
-      tracer.addColorStop(0, "rgba(255,165,58,0)");
-      tracer.addColorStop(0.48, bullet.isPlayer ? "rgba(255,204,104,.52)" : "rgba(255,133,55,.45)");
-      tracer.addColorStop(0.82, "rgba(255,226,139,.28)");
-      tracer.addColorStop(1, "rgba(255,236,174,.02)");
-      ctx.fillStyle = tracer;
+      ctx.fillStyle = bullet.isPlayer ? "#4c5149" : "#55483a";
       ctx.beginPath();
-      ctx.moveTo(-shellLength * 2.15, -shellHeight * 0.18);
-      ctx.lineTo(shellLength * 0.55, -shellHeight * 0.24);
-      ctx.lineTo(shellLength * 0.55, shellHeight * 0.24);
-      ctx.lineTo(-shellLength * 2.15, shellHeight * 0.18);
-      ctx.fill();
-
-      ctx.globalCompositeOperation = "source-over";
-      ctx.fillStyle = bullet.isPlayer ? "#3c4743" : "#493d31";
-      ctx.beginPath();
-      ctx.moveTo(-shellLength * 0.5, -shellHeight * 1.55);
-      ctx.lineTo(-shellLength * 0.3, -shellHeight * 0.55);
-      ctx.lineTo(shellLength * 0.3, -shellHeight * 0.55);
-      ctx.lineTo(shellLength * 0.5, 0);
-      ctx.lineTo(shellLength * 0.3, shellHeight * 0.55);
-      ctx.lineTo(-shellLength * 0.3, shellHeight * 0.55);
-      ctx.lineTo(-shellLength * 0.5, shellHeight * 1.55);
+      ctx.moveTo(-shellLength * 0.52, -shellHeight * 0.72);
+      ctx.lineTo(-shellLength * 0.27, -shellHeight);
+      ctx.lineTo(shellLength * 0.25, -shellHeight * 0.62);
+      ctx.lineTo(shellLength * 0.56, 0);
+      ctx.lineTo(shellLength * 0.25, shellHeight * 0.62);
+      ctx.lineTo(-shellLength * 0.27, shellHeight);
+      ctx.lineTo(-shellLength * 0.52, shellHeight * 0.72);
       ctx.closePath();
       ctx.fill();
 
       const body = ctx.createLinearGradient(0, -shellHeight, 0, shellHeight);
-      body.addColorStop(0, bullet.isPlayer ? "#c4ccc1" : "#c4aa7d");
-      body.addColorStop(0.38, bullet.isPlayer ? "#7d8b80" : "#8d7352");
-      body.addColorStop(1, bullet.isPlayer ? "#38443f" : "#47382a");
+      body.addColorStop(0, bullet.isPlayer ? "#9ba195" : "#97866b");
+      body.addColorStop(0.42, bullet.isPlayer ? "#646d65" : "#6d5d48");
+      body.addColorStop(1, bullet.isPlayer ? "#303732" : "#3c3127");
       ctx.fillStyle = body;
       ctx.beginPath();
-      ctx.moveTo(shellLength * 0.5, 0);
-      ctx.quadraticCurveTo(shellLength * 0.3, -shellHeight, -shellLength * 0.1, -shellHeight * 0.72);
-      ctx.lineTo(-shellLength * 0.42, -shellHeight * 0.55);
-      ctx.lineTo(-shellLength * 0.42, shellHeight * 0.55);
-      ctx.lineTo(-shellLength * 0.1, shellHeight * 0.72);
-      ctx.quadraticCurveTo(shellLength * 0.3, shellHeight, shellLength * 0.5, 0);
+      ctx.moveTo(shellLength * 0.55, 0);
+      ctx.lineTo(shellLength * 0.16, -shellHeight * 0.78);
+      ctx.lineTo(-shellLength * 0.34, -shellHeight * 0.58);
+      ctx.lineTo(-shellLength * 0.34, shellHeight * 0.58);
+      ctx.lineTo(shellLength * 0.16, shellHeight * 0.78);
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = bullet.isPlayer ? "#dba562" : "#f08d50";
+      ctx.fillStyle = bullet.isPlayer ? "#b58b55" : "#b17745";
+      ctx.fillRect(-shellLength * 0.42, -shellHeight * 0.72, shellLength * 0.12, shellHeight * 1.44);
+
+      ctx.fillStyle = bullet.isPlayer ? "#343b36" : "#3e3329";
       ctx.beginPath();
-      ctx.moveTo(shellLength * 0.54, 0);
-      ctx.lineTo(shellLength * 0.19, -shellHeight * 0.62);
-      ctx.lineTo(shellLength * 0.1, shellHeight * 0.62);
+      ctx.moveTo(-shellLength * 0.52, -shellHeight * 0.8);
+      ctx.lineTo(-shellLength * 0.78, -shellHeight * 1.15);
+      ctx.lineTo(-shellLength * 0.7, -shellHeight * 0.45);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-shellLength * 0.52, shellHeight * 0.8);
+      ctx.lineTo(-shellLength * 0.78, shellHeight * 1.15);
+      ctx.lineTo(-shellLength * 0.7, shellHeight * 0.45);
       ctx.closePath();
       ctx.fill();
 
-      ctx.strokeStyle = "rgba(255,248,210,.72)";
-      ctx.lineWidth = Math.max(0.8, shellHeight * 0.18);
+      ctx.strokeStyle = "rgba(231,227,204,.42)";
+      ctx.lineWidth = Math.max(0.6, shellHeight * 0.12);
       ctx.beginPath();
-      ctx.moveTo(-shellLength * 0.3, -shellHeight * 0.5);
-      ctx.lineTo(shellLength * 0.27, -shellHeight * 0.18);
+      ctx.moveTo(-shellLength * 0.2, -shellHeight * 0.42);
+      ctx.lineTo(shellLength * 0.22, -shellHeight * 0.12);
       ctx.stroke();
-
-      ctx.strokeStyle = "rgba(255,250,214,.9)";
-      ctx.lineWidth = Math.max(0.8, shellHeight * 0.22);
-      ctx.beginPath();
-      ctx.moveTo(-shellLength * 1.55, 0);
-      ctx.lineTo(shellLength * 0.34, 0);
-      ctx.stroke();
-
-      ctx.globalCompositeOperation = "lighter";
-      ctx.fillStyle = bullet.isPlayer ? "rgba(255,225,128,.9)" : "rgba(255,145,63,.9)";
-      ctx.beginPath();
-      ctx.arc(-shellLength * 0.42, 0, Math.max(1.5, shellHeight * 0.55), 0, TAU);
-      ctx.fill();
       ctx.restore();
     }
   };
@@ -2903,41 +2862,82 @@
     ctx.restore();
   };
 
-  const GROUND_MARKS = Array.from({ length: 420 }, (_, index) => ({
-    x: (index * 733 + 311) % WORLD.width,
-    y: (index * 977 + 587) % WORLD.height,
-    kind: index % 5
-  }));
+  const groundHash = (x, y, salt = 0) => {
+    let value = (x * 374761393 + y * 668265263 + salt * 2147483647) >>> 0;
+    value = Math.imul(value ^ (value >>> 13), 1274126177) >>> 0;
+    return (value ^ (value >>> 16)) / 4294967296;
+  };
 
   const drawGroundMotion = () => {
     if (!player) return;
     const sceneId = currentSceneId();
+    const horizon = horizonY();
+    const groundTop = sceneId === "coast"
+      ? "rgba(199,174,119,.86)"
+      : sceneId === "desert"
+        ? "rgba(166,137,84,.90)"
+        : sceneId === "forest"
+          ? "rgba(65,83,53,.92)"
+          : "rgba(105,117,67,.88)";
+    const groundBottom = sceneId === "coast"
+      ? "rgba(83,68,43,.98)"
+      : sceneId === "desert"
+        ? "rgba(91,71,42,.98)"
+        : sceneId === "forest"
+          ? "rgba(29,45,30,.98)"
+          : "rgba(49,63,35,.98)";
     const tone = sceneId === "coast" || sceneId === "desert"
-      ? "rgba(206,181,119,.34)"
+      ? "rgba(222,193,126,.44)"
       : sceneId === "forest"
-        ? "rgba(122,147,91,.34)"
-        : "rgba(191,184,122,.30)";
+        ? "rgba(127,153,94,.42)"
+        : "rgba(196,190,126,.38)";
     ctx.save();
+    const ground = ctx.createLinearGradient(0, horizon, 0, VIEW_H);
+    ground.addColorStop(0, groundTop.replace(/[\d.]+\)$/, "0.10)"));
+    ground.addColorStop(0.08, groundTop);
+    ground.addColorStop(1, groundBottom);
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, Math.max(0, horizon), VIEW_W, VIEW_H - Math.max(0, horizon));
     ctx.strokeStyle = tone;
     ctx.fillStyle = tone;
-    for (const mark of GROUND_MARKS) {
-      const p = projectWorld(mark.x, mark.y, 0.6);
-      if (!p || p.depth > 760 || p.x < -20 || p.x > VIEW_W + 20) continue;
-      const size = clamp(16 * p.scale, 1, 13);
-      if (mark.kind < 2) {
-        ctx.lineWidth = clamp(1.8 * p.scale, 0.7, 2);
-        ctx.beginPath();
-        ctx.moveTo(p.x - size, p.y);
-        ctx.lineTo(p.x + size, p.y + size * 0.18);
-        ctx.moveTo(p.x - size * 0.72, p.y + size * 0.38);
-        ctx.lineTo(p.x + size * 0.8, p.y + size * 0.55);
-        ctx.stroke();
-      } else {
-        ctx.beginPath();
-        ctx.ellipse(p.x, p.y, size * 0.32, Math.max(0.7, size * 0.11), -0.2, 0, TAU);
-        ctx.fill();
+    const cell = 44;
+    const minGridX = Math.floor((player.x - 860) / cell);
+    const maxGridX = Math.floor((player.x + 860) / cell);
+    const minGridY = Math.floor((player.y - 860) / cell);
+    const maxGridY = Math.floor((player.y + 860) / cell);
+    const headingCos = Math.cos(player.turretAngle);
+    const headingSin = Math.sin(player.turretAngle);
+    for (let gy = minGridY; gy <= maxGridY; gy += 1) {
+      for (let gx = minGridX; gx <= maxGridX; gx += 1) {
+        const wx = gx * cell + groundHash(gx, gy, 1) * cell;
+        const wy = gy * cell + groundHash(gx, gy, 2) * cell;
+        const dx = wx - player.x;
+        const dy = wy - player.y;
+        const distanceSq = dx * dx + dy * dy;
+        if (distanceSq < 16 || distanceSq > 760 * 760) continue;
+        const forward = dx * headingCos + dy * headingSin;
+        const lateral = Math.abs(-dx * headingSin + dy * headingCos);
+        if (forward <= 4 || lateral > forward * 0.75) continue;
+        const p = projectWorld(wx, wy, 0.4);
+        if (!p || p.depth > 760 || p.x < -24 || p.x > VIEW_W + 24) continue;
+        const size = clamp(11 * p.scale, 1.1, 14);
+        ctx.globalAlpha = clamp(1 - p.depth / 790, 0.18, 0.9);
+        if (groundHash(gx, gy, 3) > 0.46) {
+          ctx.lineWidth = clamp(1.7 * p.scale, 0.8, 2);
+          ctx.beginPath();
+          ctx.moveTo(p.x - size, p.y);
+          ctx.lineTo(p.x + size, p.y + size * 0.18);
+          ctx.moveTo(p.x - size * 0.68, p.y + size * 0.38);
+          ctx.lineTo(p.x + size * 0.76, p.y + size * 0.52);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y, size * 0.34, Math.max(0.8, size * 0.12), -0.2, 0, TAU);
+          ctx.fill();
+        }
       }
     }
+    ctx.globalAlpha = 1;
     ctx.restore();
   };
 
@@ -3439,7 +3439,7 @@
   const registerSw = () => {
     if (!("serviceWorker" in navigator)) return;
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./service-worker.js?v=21").then((registration) => {
+      navigator.serviceWorker.register("./service-worker.js?v=22").then((registration) => {
         registration.update().catch(() => {});
         registration.addEventListener("updatefound", () => {
           const installing = registration.installing;
