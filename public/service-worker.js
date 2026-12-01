@@ -1,15 +1,15 @@
 "use strict";
 
 // 缓存前缀由本应用独占：activate 时不得删除同域其他应用的缓存。
-const CACHE_VERSION = "dbtank-static-v27";
+const CACHE_VERSION = "dbtank-static-v28";
 const ASSETS = [
   "./",
   "./index.html",
-  "./style.css?v=27",
-  "./data.js?v=27",
-  "./sync.js?v=27",
-  "./game.js?v=27",
-  "./manifest.json?v=27",
+  "./style.css?v=28",
+  "./data.js?v=28",
+  "./sync.js?v=28",
+  "./game.js?v=28",
+  "./manifest.json?v=28",
   "./icons/favicon.svg",
   "./icons/icon-48.png",
   "./icons/icon-64.png",

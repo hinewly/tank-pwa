@@ -9,7 +9,7 @@
   const LEVELS = D.LEVELS;
   const VIEW_W = 1280;
   const VIEW_H = 720;
-  const APP_VERSION = "v0.7.4";
+  const APP_VERSION = "v0.7.5";
   const FOV = 1.72;
   const HALF_FOV = FOV / 2;
   const BASE_FOCAL = (VIEW_W / 2) / Math.tan(HALF_FOV);
@@ -22,7 +22,10 @@
   const TAU = Math.PI * 2;
   const COARSE_POINTER = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
   const MOUSE_SENSITIVITY = 0.00225;
-  const STICK_LOOK_SPEED = 2.35;
+  const STICK_LOOK_SPEED = 1.55;
+  const STICK_PITCH_SPEED = 0.55;
+  const STICK_DEAD_ZONE = 0.08;
+  const STICK_RESPONSE_EXP = 1.45;
   const MINIMAP = {
     x: 14,
     y: 70,
@@ -116,6 +119,7 @@
   let mobileStrafe = 0;
   let mobileMgHeld = false;
   let playerMgCooldown = 0;
+  let combatHudTimer = 0;
   const keys = new Set();
   const touches = {
     left: { id: null, baseX: 0, baseY: 0, x: 0, y: 0, dx: 0, dy: 0, mag: 0 },
@@ -125,6 +129,12 @@
   // ---------- 工具 ----------
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const lerp = (a, b, t) => a + (b - a) * t;
+  const stickResponse = (value) => {
+    const magnitude = Math.abs(clamp(value, -1, 1));
+    if (magnitude <= STICK_DEAD_ZONE) return 0;
+    const normalized = (magnitude - STICK_DEAD_ZONE) / (1 - STICK_DEAD_ZONE);
+    return Math.sign(value) * Math.pow(normalized, STICK_RESPONSE_EXP);
+  };
   const currentLevel = () => LEVELS[levelIndex] || LEVELS[0];
   const currentSceneId = () => currentLevel().scene || "europe";
   const currentScene = () => (D.SCENES && D.SCENES[currentSceneId()]) || {
@@ -1144,8 +1154,16 @@
     }
     if (touches.right.id !== null) {
       const lookScale = player.aiming ? AIM_MOUSE_SCALE : 1;
-      player.turretAngle = normalizeAngle(player.turretAngle + touches.right.dx * STICK_LOOK_SPEED * lookScale * dt);
-      player.pitch = clamp(player.pitch - touches.right.dy * 0.72 * dt, -PITCH_LIMIT, PITCH_LIMIT);
+      const lookX = stickResponse(touches.right.dx);
+      const lookY = stickResponse(touches.right.dy);
+      player.turretAngle = normalizeAngle(
+        player.turretAngle + lookX * STICK_LOOK_SPEED * lookScale * dt
+      );
+      player.pitch = clamp(
+        player.pitch - lookY * STICK_PITCH_SPEED * lookScale * dt,
+        -PITCH_LIMIT,
+        PITCH_LIMIT
+      );
     }
     player.throttleInput = throttle;
     player.steerInput = steer;
@@ -1602,7 +1620,10 @@
       if (player) player.aiming = false;
       if (state === "playing") pauseGame(true);
     });
-    window.addEventListener("resize", updateCanvasFrame);
+    window.addEventListener("resize", () => {
+      updateCanvasFrame();
+      syncCombatUi();
+    });
   };
 
   // ---------- 场景绘制 ----------
@@ -3613,6 +3634,37 @@
     if (element) element.classList.toggle("hidden", !visible);
   };
 
+  const isMobileLandscape = () => (
+    COARSE_POINTER &&
+    window.matchMedia &&
+    window.matchMedia("(orientation: landscape)").matches
+  );
+
+  const syncCombatUi = () => {
+    const active = isMobileLandscape() && state === "playing" && !locked;
+    const wasActive = document.body.classList.contains("combat-ui-active");
+    document.body.classList.toggle("combat-ui-active", active);
+    if (active !== wasActive) {
+      window.scrollTo(0, 0);
+      requestAnimationFrame(() => window.scrollTo(0, 0));
+    }
+    if (!active) {
+      document.body.classList.remove("combat-ui-expanded");
+      clearTimeout(combatHudTimer);
+      combatHudTimer = 0;
+    }
+  };
+
+  const revealCombatHud = () => {
+    if (!document.body.classList.contains("combat-ui-active")) return;
+    document.body.classList.add("combat-ui-expanded");
+    clearTimeout(combatHudTimer);
+    combatHudTimer = setTimeout(() => {
+      document.body.classList.remove("combat-ui-expanded");
+      combatHudTimer = 0;
+    }, 3200);
+  };
+
   const updateMobileControls = () => {
     const fire = $("mobile-fire");
     const aim = $("mobile-aim");
@@ -3632,6 +3684,7 @@
       aim.textContent = player && player.aiming ? "收镜" : "瞄准";
       aim.setAttribute("aria-pressed", player && player.aiming ? "true" : "false");
     }
+    syncCombatUi();
   };
 
   const showMenu = () => {
@@ -3678,6 +3731,7 @@
       if (pending && pending.catch) pending.catch(() => {});
     }
     updateMobileControls();
+    revealCombatHud();
     lastFrame = performance.now();
   };
 
@@ -3711,6 +3765,7 @@
     }
     lastFrame = performance.now();
     updateMobileControls();
+    revealCombatHud();
   };
 
   const togglePause = () => {
@@ -3832,7 +3887,7 @@
   const registerSw = () => {
     if (!("serviceWorker" in navigator)) return;
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./service-worker.js?v=27").then((registration) => {
+      navigator.serviceWorker.register("./service-worker.js?v=28").then((registration) => {
         registration.update().catch(() => {});
         registration.addEventListener("updatefound", () => {
           const installing = registration.installing;
@@ -3895,6 +3950,14 @@
     });
     $("btn-gallery-close")?.addEventListener("click", () => setOverlay("gallery-modal", false));
     $("btn-refresh")?.addEventListener("click", refreshApp);
+    const combatHud = document.querySelector(".hud");
+    if (combatHud) {
+      combatHud.setAttribute("title", COARSE_POINTER ? "点按展开完整战斗信息" : "");
+      combatHud.addEventListener("click", (event) => {
+        if (event.target.closest(".pause-btn")) return;
+        if (document.body.classList.contains("combat-ui-active")) revealCombatHud();
+      });
+    }
     $("btn-mute")?.addEventListener("click", () => {
       muted = !muted;
       setText("btn-mute", muted ? "🔇" : "🔊");

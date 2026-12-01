@@ -1546,6 +1546,156 @@ kbd {
   }
 }
 
+/* 手机横屏战斗态：站点栏收起，舞台占满视口，只保留可点开的精简 HUD。 */
+@media (pointer: coarse) and (orientation: landscape) {
+  body.combat-ui-active {
+    overflow: hidden;
+  }
+
+  body.combat-ui-active .topbar {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    pointer-events: none;
+    transform: translateY(-105%);
+  }
+
+  body.combat-ui-active .page {
+    width: 100%;
+    height: 100dvh;
+    margin: 0;
+    padding: 0;
+  }
+
+  body.combat-ui-active .stage-shell {
+    width: 100%;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  body.combat-ui-active .stage {
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    aspect-ratio: auto;
+  }
+
+  body.combat-ui-active .hud {
+    position: fixed;
+    top: env(safe-area-inset-top, 0px);
+    right: max(6px, env(safe-area-inset-right, 0px));
+    left: max(6px, env(safe-area-inset-left, 0px));
+    z-index: 1002;
+    min-height: 34px;
+    grid-template-columns: minmax(130px, 1.5fr) minmax(76px, .55fr) minmax(108px, .9fr) 34px;
+    border: 1px solid rgba(218, 230, 170, .28);
+    border-radius: 8px;
+    background: rgba(12, 17, 11, .76);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, .26);
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+  }
+
+  body.combat-ui-active .hud-item:nth-child(3),
+  body.combat-ui-active .hud-item:nth-child(4) {
+    display: none;
+  }
+
+  body.combat-ui-active:not(.combat-ui-expanded) .hud-item {
+    padding: 4px 8px;
+  }
+
+  body.combat-ui-active:not(.combat-ui-expanded) .hud-label {
+    min-height: 10px;
+    font-size: 8px;
+  }
+
+  body.combat-ui-active:not(.combat-ui-expanded) .hud-label strong {
+    font-size: 8px;
+  }
+
+  body.combat-ui-active:not(.combat-ui-expanded) .hud-item:nth-child(2) .hud-label span {
+    display: none;
+  }
+
+  body.combat-ui-active:not(.combat-ui-expanded) .hud-value {
+    margin-top: 0;
+  }
+
+  body.combat-ui-active:not(.combat-ui-expanded) .hud-value strong {
+    font-size: 17px;
+  }
+
+  body.combat-ui-active:not(.combat-ui-expanded) .bar {
+    height: 4px;
+    margin-top: 3px;
+  }
+
+  body.combat-ui-active .pause-btn {
+    width: 34px;
+    font-size: 15px;
+  }
+
+  body.combat-ui-active .bearing-readout {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 52px);
+    right: max(6px, env(safe-area-inset-right, 0px));
+    left: max(6px, env(safe-area-inset-left, 0px));
+    z-index: 1001;
+    min-height: 25px;
+    border: 1px solid rgba(218, 230, 170, .22);
+    border-top: 0;
+    border-radius: 0 0 8px 8px;
+    background: rgba(12, 17, 11, .88);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .22);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-8px);
+    transition: opacity .18s ease, transform .18s ease;
+    backdrop-filter: blur(10px);
+  }
+
+  body.combat-ui-active.combat-ui-expanded .hud {
+    min-height: 46px;
+    grid-template-columns: minmax(145px, 1.35fr) repeat(3, .48fr) minmax(110px, .75fr) 36px;
+  }
+
+  body.combat-ui-active.combat-ui-expanded .hud-item {
+    padding: 5px 10px;
+  }
+
+  body.combat-ui-active.combat-ui-expanded .hud-label {
+    min-height: 13px;
+  }
+
+  body.combat-ui-active.combat-ui-expanded .bar {
+    height: 5px;
+    margin-top: 5px;
+  }
+
+  body.combat-ui-active.combat-ui-expanded .hud-value strong {
+    font-size: 18px;
+  }
+
+  body.combat-ui-active.combat-ui-expanded .hud-item:nth-child(3),
+  body.combat-ui-active.combat-ui-expanded .hud-item:nth-child(4) {
+    display: block;
+  }
+
+  body.combat-ui-active.combat-ui-expanded .pause-btn {
+    width: 36px;
+    font-size: 18px;
+  }
+
+  body.combat-ui-active.combat-ui-expanded .bearing-readout {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @media (pointer: coarse) {
   #mobile-fire:not(.hidden),
   #mobile-aim:not(.hidden),
