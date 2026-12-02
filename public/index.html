@@ -16,13 +16,13 @@
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://daobox.net.cn/tank/">
   <link rel="canonical" href="https://daobox.net.cn/tank/">
-  <link rel="manifest" href="manifest.json?v=29">
+  <link rel="manifest" href="manifest.json?v=30">
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="theme-color" content="#182015">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="style.css?v=29">
+  <link rel="stylesheet" href="style.css?v=30">
 </head>
 <body>
   <header class="topbar">
@@ -33,7 +33,7 @@
         <span class="brand-sub">钢铁代差</span>
       </div>
       <div class="topbar-tools">
-      <span class="version-badge" id="app-version">v0.7.6</span>
+      <span class="version-badge" id="app-version">v0.7.7</span>
         <button class="icon-btn" id="btn-mute" type="button" title="声音开关" aria-label="声音开关">🔊</button>
         <button class="icon-btn install-btn hidden" id="install-btn" type="button" title="安装到桌面">安装</button>
         <button class="icon-btn" id="btn-refresh" type="button" title="强制刷新本应用" aria-label="强制刷新">
@@ -75,7 +75,7 @@
       <span>运动 <b id="hud-motion">静止</b></span>
       <span>俯仰 <b id="hud-pitch">0°</b></span>
       <span>视野 <b id="hud-zoom">1×</b></span>
-      <span class="hud-version">版本 <b id="hud-version">v0.7.6</b></span>
+      <span class="hud-version">版本 <b id="hud-version">v0.7.7</b></span>
       <span class="bearing-note" id="bearing-help">W/S 前后 · A/D 转向 · Q/E 横移 · Shift 加速 · F 机枪 · 鼠标环视</span>
     </div>
 
@@ -163,7 +163,7 @@
 
       <div id="pause-modal" class="overlay hidden">
         <div class="modal-panel compact-panel">
-          <div class="modal-eyebrow">TACTICAL HOLD · <span id="pause-version">v0.7.6</span></div>
+          <div class="modal-eyebrow">TACTICAL HOLD · <span id="pause-version">v0.7.7</span></div>
           <h2>⏸ 战斗暂停</h2>
           <p id="pause-info">战场已冻结，装填和敌军都会暂停。</p>
           <div class="modal-actions">
@@ -271,9 +271,9 @@
       if (login) login.href = window.DB_HOME + "/login?src=tank&redirect=" + encodeURIComponent(location.href);
     })();
   </script>
-  <script src="data.js?v=29"></script>
-  <script src="sync.js?v=29"></script>
-  <script src="game.js?v=29"></script>
+  <script src="data.js?v=30"></script>
+  <script src="sync.js?v=30"></script>
+  <script src="game.js?v=30"></script>
   <script>
     // portal 异步注入：门户或账号接口异常时，游戏本体的 DOMContentLoaded 不被跨域脚本阻塞。
     document.addEventListener("DOMContentLoaded", () => {

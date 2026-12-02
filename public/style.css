@@ -1710,6 +1710,19 @@ kbd {
 }
 
 @media (pointer: coarse) {
+  body.touch-play-active,
+  body.touch-play-active * {
+    -webkit-user-select: none !important;
+    user-select: none !important;
+    -webkit-touch-callout: none !important;
+    -webkit-user-drag: none;
+  }
+
+  body.touch-play-active {
+    touch-action: none;
+    overscroll-behavior: none;
+  }
+
   #mobile-fire:not(.hidden),
   #mobile-aim:not(.hidden),
   #mobile-mg:not(.hidden) {

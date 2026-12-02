@@ -9,7 +9,7 @@
   const LEVELS = D.LEVELS;
   const VIEW_W = 1280;
   const VIEW_H = 720;
-  const APP_VERSION = "v0.7.6";
+  const APP_VERSION = "v0.7.7";
   const FOV = 1.72;
   const HALF_FOV = FOV / 2;
   const BASE_FOCAL = (VIEW_W / 2) / Math.tan(HALF_FOV);
@@ -1596,7 +1596,13 @@
       mouseDragging = false;
       if (event.button === 2 && player) player.aiming = false;
     });
+    const blockTouchSelection = (event) => {
+      if (document.body.classList.contains("touch-play-active")) event.preventDefault();
+    };
     canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+    document.addEventListener("contextmenu", blockTouchSelection, { capture: true });
+    document.addEventListener("selectstart", blockTouchSelection, { capture: true });
+    document.addEventListener("dragstart", blockTouchSelection, { capture: true });
 
     window.addEventListener("keydown", (event) => {
       const key = event.key.toLowerCase();
@@ -3642,7 +3648,9 @@
 
   const syncCombatUi = () => {
     const active = isMobileLandscape() && state === "playing" && !locked;
+    const touchActive = COARSE_POINTER && state === "playing" && !locked;
     const wasActive = document.body.classList.contains("combat-ui-active");
+    document.body.classList.toggle("touch-play-active", touchActive);
     document.body.classList.toggle("combat-ui-active", active);
     if (active !== wasActive) {
       window.scrollTo(0, 0);
@@ -3887,7 +3895,7 @@
   const registerSw = () => {
     if (!("serviceWorker" in navigator)) return;
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./service-worker.js?v=29").then((registration) => {
+      navigator.serviceWorker.register("./service-worker.js?v=30").then((registration) => {
         registration.update().catch(() => {});
         registration.addEventListener("updatefound", () => {
           const installing = registration.installing;
