@@ -291,6 +291,15 @@ button {
   color: #778170;
 }
 
+.hud-version {
+  display: none;
+}
+
+#pause-version {
+  color: #dce3d1;
+  letter-spacing: .06em;
+}
+
 .stage-shell {
   position: relative;
   isolation: isolate;
@@ -1693,6 +1702,10 @@ kbd {
   body.combat-ui-active.combat-ui-expanded .bearing-readout {
     opacity: 1;
     transform: translateY(0);
+  }
+
+  body.combat-ui-active.combat-ui-expanded .hud-version {
+    display: inline;
   }
 }
 

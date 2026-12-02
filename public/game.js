@@ -9,7 +9,7 @@
   const LEVELS = D.LEVELS;
   const VIEW_W = 1280;
   const VIEW_H = 720;
-  const APP_VERSION = "v0.7.5";
+  const APP_VERSION = "v0.7.6";
   const FOV = 1.72;
   const HALF_FOV = FOV / 2;
   const BASE_FOCAL = (VIEW_W / 2) / Math.tan(HALF_FOV);
@@ -3887,7 +3887,7 @@
   const registerSw = () => {
     if (!("serviceWorker" in navigator)) return;
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./service-worker.js?v=28").then((registration) => {
+      navigator.serviceWorker.register("./service-worker.js?v=29").then((registration) => {
         registration.update().catch(() => {});
         registration.addEventListener("updatefound", () => {
           const installing = registration.installing;
@@ -4077,6 +4077,8 @@
     preloadArtAssets();
     renderGallery();
     setText("app-version", APP_VERSION);
+    setText("hud-version", APP_VERSION);
+    setText("pause-version", APP_VERSION);
     setText("btn-mute", muted ? "🔇" : "🔊");
     const muteButton = $("btn-mute");
     if (muteButton) {
